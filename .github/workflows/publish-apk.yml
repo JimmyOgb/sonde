@@ -1,0 +1,33 @@
+name: Publish Android APK Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: Direct EAS APK artifact URL
+        required: false
+        default: 'https://expo.dev/artifacts/eas/5rsttY1232NCriprP65IVEld7sUElYPDDfFlmpwZMsI.apk'
+        type: string
+      tag:
+        description: GitHub Release tag
+        required: false
+        default: 'v1.0.1'
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK from Expo
+        run: |
+          curl -fSL "${{ inputs.apk_url }}" -o sonde-v1.0.1.apk
+          ls -lh sonde-v1.0.1.apk
+
+      - name: Upload APK and Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.tag }}" sonde-v1.0.1.apk --clobber --repo "${{ github.repository }}"
+          gh release edit "${{ inputs.tag }}" --draft=false --latest --repo "${{ github.repository }}"
