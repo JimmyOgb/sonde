@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { cgFetch, CoinGeckoHttpError } from '@/lib/coingecko';
+import { cgFetch, CoinGeckoHttpError, sanitizeLogoUrl } from '@/lib/coingecko';
 import { ATTRIBUTION, jsonError, jsonOk } from '@/lib/http';
 import { isValidSolanaPubkey } from '@/lib/solana';
 
@@ -32,6 +32,7 @@ export interface TokenSearchResult {
   mint: string;
   name: string;
   symbol: string;
+  logoUrl: string | null;
   imageUrl: string | null;
   priceUsd: number;
   priceChange24hPct: number;
@@ -76,11 +77,13 @@ export async function GET(req: NextRequest) {
         const attr = direct.data?.attributes;
         if (attr) {
           seenMints.add(q);
+          const logoUrl = sanitizeLogoUrl(attr.image_url);
           results.push({
             mint: q,
             name: String(attr.name ?? 'Unknown Token'),
             symbol: String(attr.symbol ?? '???'),
-            imageUrl: typeof attr.image_url === 'string' ? attr.image_url : null,
+            logoUrl,
+            imageUrl: logoUrl,
             priceUsd: toNum(attr.price_usd),
             priceChange24hPct: 0,
             reserveUsd: toNum(attr.total_reserve_in_usd),
@@ -122,12 +125,13 @@ export async function GET(req: NextRequest) {
       const dexId = pool.relationships?.dex?.data?.id;
       const dexAttr = dexId ? includedById.get(dexId) : undefined;
 
+      const logoUrl = sanitizeLogoUrl(baseAttr?.image_url);
       results.push({
         mint,
         name: String(baseAttr?.name ?? attr.name ?? 'Unknown Token'),
         symbol: String(baseAttr?.symbol ?? '???'),
-        imageUrl:
-          typeof baseAttr?.image_url === 'string' ? baseAttr.image_url : null,
+        logoUrl,
+        imageUrl: logoUrl,
         priceUsd: toNum(attr.base_token_price_usd),
         priceChange24hPct: toNum(
           (attr.price_change_percentage as Record<string, unknown> | undefined)

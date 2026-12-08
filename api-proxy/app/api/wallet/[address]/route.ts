@@ -1,5 +1,10 @@
 import { NextRequest } from 'next/server';
-import { cgFetch, CoinGeckoHttpError, fetchCoinInsights } from '@/lib/coingecko';
+import {
+  cgFetch,
+  CoinGeckoHttpError,
+  fetchCoinInsights,
+  sanitizeLogoUrl,
+} from '@/lib/coingecko';
 import { buildSwapDeepLink } from '@/lib/expo-push';
 import { ATTRIBUTION, jsonError, jsonOk } from '@/lib/http';
 import {
@@ -216,6 +221,7 @@ export async function GET(
       const totalReserveInUsd = toNum(
         liveReserves[lookupMint] ?? b.total_reserve_in_usd,
       );
+      const logoUrl = sanitizeLogoUrl(b.image_url);
 
       return {
         mint: b.address,
@@ -224,7 +230,8 @@ export async function GET(
         name: b.name,
         symbol: b.symbol,
         decimals: b.decimals,
-        imageUrl: b.image_url ?? null,
+        logoUrl,
+        imageUrl: logoUrl,
         coingeckoCoinId: b.coingecko_coin_id ?? null,
         balance,
         priceUsd,
@@ -235,10 +242,47 @@ export async function GET(
       };
     });
 
+    // Batch-enrich missing logoUrl via /onchain/networks/solana/tokens/multi/{addresses}
+    const missingLogoMints = Array.from(
+      new Set([
+        ...holdings.filter((h) => !h.logoUrl).map((h) => h.lookupMint),
+        ...POPULAR_WATCHLIST.map((w) => w.mint),
+      ]),
+    ).slice(0, 30);
+
+    const logoMap = new Map<string, string>();
+    if (missingLogoMints.length > 0) {
+      try {
+        const multiRes = await cgFetch<{
+          data?: Array<{
+            attributes?: { address?: string; image_url?: string | null };
+          }>;
+        }>(`/onchain/networks/solana/tokens/multi/${missingLogoMints.join(',')}`);
+        for (const item of multiRes.data ?? []) {
+          const addr = item.attributes?.address;
+          const logo = sanitizeLogoUrl(item.attributes?.image_url);
+          if (addr && logo) {
+            logoMap.set(addr, logo);
+          }
+        }
+      } catch {
+        // Non-fatal: fallback to null logoUrl
+      }
+    }
+
+    for (const h of holdings) {
+      if (!h.logoUrl) {
+        const enriched = logoMap.get(h.lookupMint) ?? null;
+        h.logoUrl = enriched;
+        h.imageUrl = enriched;
+      }
+    }
+
     const popularWatchlist = POPULAR_WATCHLIST.map((item) => ({
       mint: item.mint,
       symbol: item.symbol,
       name: item.name,
+      logoUrl: logoMap.get(item.mint) ?? null,
       priceUsd: toNum(livePrices[item.mint]),
       change24hPct: toNum(priceChanges[item.mint]),
       sparkline24h: sparklinesByMint.get(item.mint) ?? [],
@@ -414,6 +458,7 @@ export async function GET(
             symbol: topMoverHolding.symbol,
             name: topMoverHolding.name,
             mint: topMoverHolding.lookupMint,
+            logoUrl: topMoverHolding.logoUrl,
             priceUsd: topMoverHolding.priceUsd,
             change24hPct: topMoverHolding.change24hPct,
             whyItMoved: insightRes?.summary ?? null,

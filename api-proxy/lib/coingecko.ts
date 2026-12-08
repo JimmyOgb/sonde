@@ -1,5 +1,13 @@
 const CG_BASE_URL = 'https://pro-api.coingecko.com/api/v3';
 
+export function sanitizeLogoUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.toLowerCase().includes('missing.png')) return null;
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) return null;
+  return trimmed;
+}
+
 export class CoinGeckoHttpError extends Error {
   status: number;
   body: string;

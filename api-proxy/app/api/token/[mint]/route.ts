@@ -1,5 +1,10 @@
 import { NextRequest } from 'next/server';
-import { cgFetch, CoinGeckoHttpError, fetchCoinInsights } from '@/lib/coingecko';
+import {
+  cgFetch,
+  CoinGeckoHttpError,
+  fetchCoinInsights,
+  sanitizeLogoUrl,
+} from '@/lib/coingecko';
 import { ATTRIBUTION, jsonError, jsonOk } from '@/lib/http';
 import { getMintAuthorities, isValidSolanaPubkey } from '@/lib/solana';
 
@@ -249,12 +254,15 @@ export async function GET(
       volume24hUsd,
     });
 
+    const logoUrl = sanitizeLogoUrl(infoAttr.image_url ?? tokenAttr.image_url);
+
     return jsonOk({
       mint,
       name: String(infoAttr.name ?? tokenAttr.name ?? 'Unknown Token'),
       symbol: symbolStr,
       decimals: authorities.decimals ?? toNum(tokenAttr.decimals),
-      imageUrl: (infoAttr.image_url ?? tokenAttr.image_url ?? null) as string | null,
+      logoUrl,
+      imageUrl: logoUrl,
       coingeckoCoinId: coinId,
       gtScore: infoAttr.gt_score ?? null,
       isHoneypot: (infoAttr.is_honeypot as boolean | undefined) ?? null,
