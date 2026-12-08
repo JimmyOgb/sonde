@@ -1,7 +1,13 @@
 import { NextRequest } from 'next/server';
-import { cgFetch, CoinGeckoHttpError } from '@/lib/coingecko';
+import { cgFetch, CoinGeckoHttpError, fetchCoinInsights } from '@/lib/coingecko';
+import { buildSwapDeepLink } from '@/lib/expo-push';
 import { ATTRIBUTION, jsonError, jsonOk } from '@/lib/http';
-import { checkSgtOwnership, isValidSolanaPubkey, SOL_NATIVE_MINT } from '@/lib/solana';
+import {
+  checkSeekerTier,
+  checkSgtOwnership,
+  isValidSolanaPubkey,
+  SOL_NATIVE_MINT,
+} from '@/lib/solana';
 
 interface CgBalanceItem {
   network: string;
@@ -16,6 +22,7 @@ interface CgBalanceItem {
   balance_raw?: string | null;
   price_usd?: string | null;
   value_usd?: string | null;
+  total_reserve_in_usd?: string | null;
 }
 
 interface CgBalancesResponse {
@@ -52,6 +59,7 @@ interface CgSimplePriceResponse {
     attributes?: {
       token_prices?: Record<string, string | null>;
       h24_price_change_percentage?: Record<string, string | null>;
+      total_reserve_in_usd?: Record<string, string | null>;
     };
   };
 }
@@ -64,12 +72,16 @@ interface CgOhlcvResponse {
   };
 }
 
+interface CgTopHoldersResponse {
+  data?: {
+    attributes?: {
+      holders?: Array<{ percentage?: string | number | null }>;
+    };
+  };
+}
+
 const POPULAR_WATCHLIST = [
-  {
-    mint: SOL_NATIVE_MINT,
-    symbol: 'SOL',
-    name: 'Solana',
-  },
+  { mint: SOL_NATIVE_MINT, symbol: 'SOL', name: 'Solana' },
   {
     mint: 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3',
     symbol: 'SKR',
@@ -85,16 +97,31 @@ const POPULAR_WATCHLIST = [
     symbol: 'BONK',
     name: 'Bonk',
   },
-] as const
+] as const;
+
+const SAFE_SKIP_MINTS = new Set<string>([
+  SOL_NATIVE_MINT,
+  '11111111111111111111111111111111',
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // USDT
+]);
 
 function normalizeMintForPrice(mint: string): string {
   return mint === '11111111111111111111111111111111' ? SOL_NATIVE_MINT : mint;
 }
 
-function toNum(v: string | number | null | undefined): number {
+function toNum(v: string | number | null | undefined | unknown): number {
   if (v === null || v === undefined) return 0;
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+function isNonAnomalousTrade(attr: Record<string, unknown> | undefined): boolean {
+  if (!attr) return false;
+  if (attr.anomalous === true || attr.is_anomalous === true) return false;
+  const vol = toNum(attr.volume_in_usd ?? attr.volume_usd);
+  if (vol <= 0 || vol > 500_000_000) return false;
+  return true;
 }
 
 export async function GET(
@@ -110,28 +137,21 @@ export async function GET(
   try {
     const [balancesRes, pnlRes, tradesRes, sgtRes] = await Promise.allSettled([
       cgFetch<CgBalancesResponse>(
-        `/onchain/wallets/${walletAddress}/balances?networks=solana`,
+        `/onchain/wallets/${walletAddress}/balances?networks=solana&per_page=50&sort=value_usd_desc`,
       ),
-      cgFetch<CgPnlResponse>(`/onchain/wallets/${walletAddress}/pnl?networks=solana`),
+      cgFetch<CgPnlResponse>(
+        `/onchain/wallets/${walletAddress}/pnl?networks=solana&per_page=100`,
+      ),
       cgFetch<CgTradesResponse>(
         `/onchain/networks/solana/wallets/${walletAddress}/trades`,
       ),
       checkSgtOwnership(walletAddress),
     ]);
 
-    if (
-      balancesRes.status === 'rejected' &&
-      balancesRes.reason instanceof CoinGeckoHttpError &&
-      balancesRes.reason.status === 404
-    ) {
-      return jsonError(404, 'Wallet not found on Solana');
-    }
-
     const balancesAttr =
       balancesRes.status === 'fulfilled' ? balancesRes.value.data?.attributes : undefined;
     const rawBalances = balancesAttr?.balances ?? [];
 
-    // Top 15 holdings by USD value
     const sortedBalances = [...rawBalances]
       .sort((a, b) => toNum(b.value_usd) - toNum(a.value_usd))
       .slice(0, 15);
@@ -145,20 +165,21 @@ export async function GET(
 
     let priceChanges: Record<string, string | null> = {};
     let livePrices: Record<string, string | null> = {};
+    let liveReserves: Record<string, string | null> = {};
 
     if (priceMints.length > 0) {
       try {
         const priceRes = await cgFetch<CgSimplePriceResponse>(
-          `/onchain/simple/networks/solana/token_price/${priceMints.join(',')}?include_24hr_price_change=true`,
+          `/onchain/simple/networks/solana/token_price/${priceMints.join(',')}?include_total_reserve_in_usd=true&include_24hr_price_change=true`,
         );
         livePrices = priceRes.data?.attributes?.token_prices ?? {};
         priceChanges = priceRes.data?.attributes?.h24_price_change_percentage ?? {};
+        liveReserves = priceRes.data?.attributes?.total_reserve_in_usd ?? {};
       } catch {
         // Non-fatal: keep balance-level prices if simple price fails
       }
     }
 
-    // Fetch 24h OHLCV sparklines for top 5 holdings + popular watchlist
     const sparklineTargets = Array.from(
       new Set([
         ...sortedBalances.slice(0, 5).map((b) => normalizeMintForPrice(b.address)),
@@ -178,7 +199,6 @@ export async function GET(
       const res = sparklineResults[idx];
       if (res?.status === 'fulfilled') {
         const list = res.value.data?.attributes?.ohlcv_list ?? [];
-        // CoinGecko returns newest-first; reverse to chronological close prices
         const closes = [...list].reverse().map((candle) => candle[4]);
         sparklinesByMint.set(mint, closes);
       }
@@ -193,6 +213,9 @@ export async function GET(
           : toNum(b.balance_raw) / 10 ** (b.decimals || 0);
       const valueUsd = toNum(b.value_usd) || balance * priceUsd;
       const change24hPct = toNum(priceChanges[lookupMint]);
+      const totalReserveInUsd = toNum(
+        liveReserves[lookupMint] ?? b.total_reserve_in_usd,
+      );
 
       return {
         mint: b.address,
@@ -207,6 +230,7 @@ export async function GET(
         priceUsd,
         valueUsd,
         change24hPct,
+        totalReserveInUsd,
         sparkline24h: sparklinesByMint.get(lookupMint) ?? [],
       };
     });
@@ -224,7 +248,6 @@ export async function GET(
       toNum(balancesAttr?.total_value_usd) ||
       holdings.reduce((acc, h) => acc + h.valueUsd, 0);
 
-    // Weighted 24h portfolio change % across priced holdings
     let weightedChangeNumerator = 0;
     let weightedChangeDenominator = 0;
     for (const h of holdings) {
@@ -238,21 +261,94 @@ export async function GET(
         ? weightedChangeNumerator / weightedChangeDenominator
         : 0;
 
-    const topMover =
+    const topMoverHolding =
       holdings.length > 0
         ? [...holdings].sort(
             (a, b) => Math.abs(b.change24hPct) - Math.abs(a.change24hPct),
           )[0]
         : null;
 
-    const pnlAttr = pnlRes.status === 'fulfilled' ? pnlRes.value.data?.attributes : undefined;
-    const recentTrades =
-      tradesRes.status === 'fulfilled'
-        ? (tradesRes.value.data ?? []).slice(0, 10).map((t) => ({
-            id: t.id,
-            ...t.attributes,
-          }))
-        : [];
+    // Holdings Guard Shield evaluation
+    const guardCandidates = holdings
+      .filter((h) => !SAFE_SKIP_MINTS.has(h.lookupMint) && h.valueUsd > 0.5)
+      .map((h) => {
+        let riskScore = 0;
+        const reasons: string[] = [];
+
+        if (h.totalReserveInUsd > 0 && h.totalReserveInUsd < 25_000) {
+          riskScore += 3;
+          reasons.push(
+            `Thin DEX liquidity ($${Math.round(h.totalReserveInUsd).toLocaleString('en-US')})`,
+          );
+        } else if (h.totalReserveInUsd > 0 && h.totalReserveInUsd < 100_000) {
+          riskScore += 1;
+          reasons.push(
+            `Moderate DEX liquidity ($${Math.round(h.totalReserveInUsd).toLocaleString('en-US')})`,
+          );
+        }
+
+        if (h.change24hPct <= -20) {
+          riskScore += 2;
+          reasons.push(`Sharp 24h drawdown (${h.change24hPct.toFixed(1)}%)`);
+        } else if (h.change24hPct <= -10) {
+          riskScore += 1;
+          reasons.push(`24h pullback (${h.change24hPct.toFixed(1)}%)`);
+        }
+
+        return { holding: h, riskScore, reasons };
+      })
+      .sort((a, b) => b.riskScore - a.riskScore);
+
+    // Check top-10 holder concentration on the highest-risk SPL holding
+    const highestRiskCandidate = guardCandidates[0] ?? null;
+    if (highestRiskCandidate) {
+      try {
+        const holdersRes = await cgFetch<CgTopHoldersResponse>(
+          `/onchain/networks/solana/tokens/${highestRiskCandidate.holding.lookupMint}/top_holders?holders=10`,
+        );
+        const top10Pct = (holdersRes.data?.attributes?.holders ?? [])
+          .slice(0, 10)
+          .reduce((sum, item) => sum + toNum(item.percentage), 0);
+        if (top10Pct > 75) {
+          highestRiskCandidate.riskScore += 2;
+          highestRiskCandidate.reasons.push(
+            `High top-10 holder concentration (${top10Pct.toFixed(1)}%)`,
+          );
+        } else if (top10Pct > 55) {
+          highestRiskCandidate.riskScore += 1;
+          highestRiskCandidate.reasons.push(
+            `Elevated top-10 concentration (${top10Pct.toFixed(1)}%)`,
+          );
+        }
+      } catch {
+        // Non-fatal if top_holders unavailable
+      }
+    }
+
+    const flagged = guardCandidates.filter((c) => c.riskScore >= 1);
+    const maxRiskScore = guardCandidates.reduce(
+      (max, c) => Math.max(max, c.riskScore),
+      0,
+    );
+    const guardStatus: 'CLEAR' | 'WATCH' | 'ALERT' =
+      maxRiskScore >= 3 ? 'ALERT' : maxRiskScore >= 1 ? 'WATCH' : 'CLEAR';
+    const healthScore = Math.max(
+      0,
+      Math.min(100, 100 - flagged.reduce((sum, f) => sum + f.riskScore * 10, 0)),
+    );
+    const topRisk =
+      flagged.length > 0
+        ? {
+            mint: flagged[0].holding.lookupMint,
+            symbol: flagged[0].holding.symbol,
+            reason: flagged[0].reasons.join(' · '),
+            deepLink: buildSwapDeepLink(
+              flagged[0].holding.lookupMint,
+              'sell',
+              'guard_risk',
+            ),
+          }
+        : null;
 
     const sgt =
       sgtRes.status === 'fulfilled'
@@ -264,23 +360,69 @@ export async function GET(
             mints: [],
           };
 
+    const [insightRes, seekerTier] = await Promise.all([
+      topMoverHolding
+        ? fetchCoinInsights(topMoverHolding.coingeckoCoinId, {
+            symbol: topMoverHolding.symbol,
+            change24hPct: topMoverHolding.change24hPct,
+          })
+        : Promise.resolve(null),
+      checkSeekerTier(walletAddress, sgt, holdings),
+    ]);
+
+    const pnlAttr = pnlRes.status === 'fulfilled' ? pnlRes.value.data?.attributes : undefined;
+    const realizedPnlUsd = toNum(pnlAttr?.total_realized_pnl_usd);
+    const unrealizedPnlUsd = toNum(pnlAttr?.total_unrealized_pnl_usd);
+
+    const recentTrades =
+      tradesRes.status === 'fulfilled'
+        ? (tradesRes.value.data ?? [])
+            .filter((t) => isNonAnomalousTrade(t.attributes))
+            .slice(0, 10)
+            .map((t) => ({
+              id: t.id,
+              ...t.attributes,
+            }))
+        : [];
+
+    const isEmptyWallet = holdings.length === 0 && totalValueUsd <= 0;
+    const updatedAt = new Date().toISOString();
+
     return jsonOk({
+      walletAddress,
       address: walletAddress,
+      isEmptyWallet,
+      updatedAt,
+      fetchedAt: updatedAt,
+      portfolio: {
+        totalValueUsd,
+        change24hPct: portfolioChange24hPct,
+        realizedPnlUsd,
+        unrealizedPnlUsd,
+      },
       totalValueUsd,
       totalHoldings: balancesAttr?.total_holdings ?? holdings.length,
       portfolioChange24hPct,
-      topMover: topMover
+      guard: {
+        status: isEmptyWallet ? 'CLEAR' : guardStatus,
+        healthScore: isEmptyWallet ? 100 : healthScore,
+        flaggedCount: isEmptyWallet ? 0 : flagged.length,
+        topRisk: isEmptyWallet ? null : topRisk,
+      },
+      topMover: topMoverHolding
         ? {
-            symbol: topMover.symbol,
-            name: topMover.name,
-            mint: topMover.lookupMint,
-            priceUsd: topMover.priceUsd,
-            change24hPct: topMover.change24hPct,
+            symbol: topMoverHolding.symbol,
+            name: topMoverHolding.name,
+            mint: topMoverHolding.lookupMint,
+            priceUsd: topMoverHolding.priceUsd,
+            change24hPct: topMoverHolding.change24hPct,
+            whyItMoved: insightRes?.summary ?? null,
+            insightSource: insightRes?.source ?? null,
           }
         : null,
       pnl: {
-        realizedUsd: pnlAttr?.total_realized_pnl_usd ?? 0,
-        unrealizedUsd: pnlAttr?.total_unrealized_pnl_usd ?? 0,
+        realizedUsd: realizedPnlUsd,
+        unrealizedUsd: unrealizedPnlUsd,
         totalTokens: pnlAttr?.total_tokens ?? 0,
         tokenStats: (pnlAttr?.token_stats ?? []).slice(0, 10),
       },
@@ -288,8 +430,8 @@ export async function GET(
       popularWatchlist,
       recentTrades,
       sgt,
+      seekerTier,
       attribution: ATTRIBUTION,
-      fetchedAt: new Date().toISOString(),
     });
   } catch (err) {
     if (err instanceof CoinGeckoHttpError) {

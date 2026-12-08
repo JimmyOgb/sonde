@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { cgFetch, CoinGeckoHttpError } from '@/lib/coingecko';
+import { cgFetch, CoinGeckoHttpError, fetchCoinInsights } from '@/lib/coingecko';
 import { ATTRIBUTION, jsonError, jsonOk } from '@/lib/http';
 import { getMintAuthorities, isValidSolanaPubkey } from '@/lib/solana';
 
@@ -145,7 +145,14 @@ export async function GET(
     let sells = 0;
     let buyVolumeUsd = 0;
     let sellVolumeUsd = 0;
-    const recentTrades = tradesList.slice(0, 15).map((t) => {
+    const filteredTrades = tradesList.filter((t) => {
+      const attr = t.attributes ?? {};
+      if (attr.anomalous === true || attr.is_anomalous === true) return false;
+      const vol = toNum(attr.volume_in_usd);
+      return vol > 0 && vol <= 500_000_000;
+    });
+
+    const recentTrades = filteredTrades.slice(0, 15).map((t) => {
       const attr = t.attributes ?? {};
       const kind = String(attr.kind ?? 'unknown');
       const vol = toNum(attr.volume_in_usd);
@@ -232,15 +239,23 @@ export async function GET(
     const verdict: Verdict =
       riskPoints >= 4 ? 'HIGH_RISK' : riskPoints >= 2 ? 'CAUTION' : 'SAFE';
 
+    const coinId = (infoAttr.coingecko_coin_id ??
+      tokenAttr.coingecko_coin_id ??
+      null) as string | null;
+    const symbolStr = String(infoAttr.symbol ?? tokenAttr.symbol ?? '???');
+    const insight = await fetchCoinInsights(coinId, {
+      symbol: symbolStr,
+      change24hPct: primaryPool?.priceChange24hPct ?? 0,
+      volume24hUsd,
+    });
+
     return jsonOk({
       mint,
       name: String(infoAttr.name ?? tokenAttr.name ?? 'Unknown Token'),
-      symbol: String(infoAttr.symbol ?? tokenAttr.symbol ?? '???'),
+      symbol: symbolStr,
       decimals: authorities.decimals ?? toNum(tokenAttr.decimals),
       imageUrl: (infoAttr.image_url ?? tokenAttr.image_url ?? null) as string | null,
-      coingeckoCoinId: (infoAttr.coingecko_coin_id ??
-        tokenAttr.coingecko_coin_id ??
-        null) as string | null,
+      coingeckoCoinId: coinId,
       gtScore: infoAttr.gt_score ?? null,
       isHoneypot: (infoAttr.is_honeypot as boolean | undefined) ?? null,
       priceUsd,
@@ -255,6 +270,7 @@ export async function GET(
       verdict,
       riskPoints,
       reasons,
+      insight,
       topHolders: holdersList.slice(0, 10).map((h) => ({
         rank: h.rank,
         address: h.address,
