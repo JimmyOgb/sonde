@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "652142081981",
+    "project_id": "sonde-ce4a7",
+    "storage_bucket": "sonde-ce4a7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:652142081981:android:1ac2e6dc96688be5fe44d4",
+        "android_client_info": {
+          "package_name": "com.jimmyogb.sonde"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYhE4uY2UhaN8UICGWVC76__mX742ay5k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

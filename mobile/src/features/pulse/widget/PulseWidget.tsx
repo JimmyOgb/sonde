@@ -2,11 +2,16 @@ import React from 'react'
 import { FlexWidget, TextWidget } from 'react-native-android-widget'
 import type { WidgetSnapshot } from '../data-access/alert-store'
 
-interface PulseWidgetProps {
+interface SondeWidgetProps {
   snapshot: WidgetSnapshot | null
 }
 
-export function PulseWidget({ snapshot }: PulseWidgetProps) {
+function formatCompactUsd(val: number): string {
+  const sign = val >= 0 ? '+' : '-'
+  return `${sign}$${Math.abs(val).toFixed(2)}`
+}
+
+export function SondeWidget({ snapshot }: SondeWidgetProps) {
   const totalUsd = snapshot
     ? `$${snapshot.totalValueUsd.toLocaleString('en-US', {
         minimumFractionDigits: 2,
@@ -18,9 +23,32 @@ export function PulseWidget({ snapshot }: PulseWidgetProps) {
   const changeSign = change24h >= 0 ? '+' : ''
   const changeColor = change24h >= 0 ? '#14F195' : '#F87171'
 
+  const healthStatus = snapshot?.healthStatus ?? 'CLEAR'
+  const shieldColor =
+    healthStatus === 'ALERT'
+      ? '#FB7185'
+      : healthStatus === 'WATCH'
+        ? '#FBBF24'
+        : '#14F195'
+  const shieldLabel =
+    healthStatus === 'ALERT'
+      ? `ALERT ${snapshot?.topRiskSymbol ?? ''}`.trim()
+      : healthStatus === 'WATCH'
+        ? `WATCH ${snapshot?.healthScore ?? 100}`
+        : `CLEAR ${snapshot?.healthScore ?? 100}`
+
+  const pnlLine = snapshot
+    ? `Realized ${formatCompactUsd(snapshot.realizedPnlUsd)} · Unreal ${formatCompactUsd(snapshot.unrealizedPnlUsd)}`
+    : 'Pin SondeWidget · Tap to connect MWA'
+
   const topMoverText = snapshot?.topMoverSymbol
-    ? `Top Mover: ${snapshot.topMoverSymbol} (${(snapshot.topMoverChangePct ?? 0) >= 0 ? '+' : ''}${(snapshot.topMoverChangePct ?? 0).toFixed(2)}%)`
-    : 'Tap to open SeekerPulse'
+    ? `Top: ${snapshot.topMoverSymbol} (${(snapshot.topMoverChangePct ?? 0) >= 0 ? '+' : ''}${(snapshot.topMoverChangePct ?? 0).toFixed(2)}%)`
+    : 'Tap to open Sonde'
+
+  const badgeAction = snapshot?.topRiskDeepLink ? 'OPEN_URI' : 'OPEN_APP'
+  const badgeActionData = snapshot?.topRiskDeepLink
+    ? { uri: snapshot.topRiskDeepLink }
+    : undefined
 
   return (
     <FlexWidget
@@ -43,49 +71,74 @@ export function PulseWidget({ snapshot }: PulseWidgetProps) {
         }}
       >
         <TextWidget
-          text="SeekerPulse"
+          text={snapshot?.sgtVerified ? 'Sonde · Seeker' : 'Sonde'}
           style={{
             fontSize: 13,
             fontWeight: '700',
             color: '#94A3B8',
           }}
         />
-        <TextWidget
-          text={snapshot?.sgtVerified ? 'Verified Seeker' : 'Solana'}
+        <FlexWidget
+          clickAction={badgeAction}
+          clickActionData={badgeActionData}
           style={{
-            fontSize: 11,
-            fontWeight: '700',
-            color: snapshot?.sgtVerified ? '#14F195' : '#64748B',
+            backgroundColor: '#121722',
+            borderRadius: 999,
+            paddingHorizontal: 8,
+            paddingVertical: 3,
           }}
-        />
+        >
+          <TextWidget
+            text={shieldLabel}
+            style={{
+              fontSize: 11,
+              fontWeight: '700',
+              color: shieldColor,
+            }}
+          />
+        </FlexWidget>
       </FlexWidget>
 
       <FlexWidget
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          flexDirection: 'column',
           width: 'match_parent',
         }}
       >
-        <TextWidget
-          text={totalUsd}
+        <FlexWidget
           style={{
-            fontSize: 24,
-            fontWeight: '700',
-            color: '#F8FAFC',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            width: 'match_parent',
           }}
-        />
-        {snapshot ? (
+        >
           <TextWidget
-            text={`${changeSign}${change24h.toFixed(2)}% (24h)`}
+            text={totalUsd}
             style={{
-              fontSize: 13,
-              fontWeight: '600',
-              color: changeColor,
+              fontSize: 22,
+              fontWeight: '700',
+              color: '#F8FAFC',
             }}
           />
-        ) : null}
+          {snapshot ? (
+            <TextWidget
+              text={`${changeSign}${change24h.toFixed(2)}% (24h)`}
+              style={{
+                fontSize: 12,
+                fontWeight: '600',
+                color: changeColor,
+              }}
+            />
+          ) : null}
+        </FlexWidget>
+        <TextWidget
+          text={pnlLine}
+          style={{
+            fontSize: 11,
+            color: '#8A96AD',
+          }}
+        />
       </FlexWidget>
 
       <FlexWidget
@@ -99,7 +152,7 @@ export function PulseWidget({ snapshot }: PulseWidgetProps) {
         <TextWidget
           text={topMoverText}
           style={{
-            fontSize: 12,
+            fontSize: 11,
             color: '#CBD5E1',
           }}
         />
@@ -114,3 +167,5 @@ export function PulseWidget({ snapshot }: PulseWidgetProps) {
     </FlexWidget>
   )
 }
+
+export { SondeWidget as PulseWidget }

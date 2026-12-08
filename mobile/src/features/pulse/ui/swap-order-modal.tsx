@@ -5,9 +5,11 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Haptics from 'expo-haptics'
 import {
   buildJupiterSwapOrder,
+  LIVE_DEMO_WALLET,
   sanitizeSolanaError,
   SOL_MINT,
   type SwapOrderResponse,
+  USDC_MINT,
 } from '../data-access/api-client'
 
 const TABULAR = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }
@@ -17,6 +19,9 @@ interface SwapOrderModalProps {
   onClose: () => void
   outputMint: string
   outputSymbol: string
+  side?: 'buy' | 'sell'
+  reason?: string
+  decimals?: number
   initialSolAmount?: string
 }
 
@@ -25,42 +30,56 @@ export function SwapOrderModal({
   onClose,
   outputMint,
   outputSymbol,
-  initialSolAmount = '0.05',
+  side = 'buy',
+  reason,
+  decimals = 6,
+  initialSolAmount,
 }: SwapOrderModalProps) {
   const { account, chain, client, connect, signAndSendTransaction } = useMobileWallet()
-  const [solAmount, setSolAmount] = useState(initialSolAmount)
+  const isSell = side === 'sell' && outputMint !== SOL_MINT
+  const defaultAmount = initialSolAmount ?? (isSell ? '10' : '0.05')
+  const [amountInput, setAmountInput] = useState(defaultAmount)
   const [quote, setQuote] = useState<SwapOrderResponse | null>(null)
   const [loadingQuote, setLoadingQuote] = useState(false)
   const [signing, setSigning] = useState(false)
   const [txSignature, setTxSignature] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const inputMint = isSell ? outputMint : SOL_MINT
+  const jupOutputMint = isSell ? USDC_MINT : outputMint
+  const inputDecimals = isSell ? decimals : 9
+  const inputUnitLabel = isSell ? outputSymbol : 'SOL'
+
   useEffect(() => {
     if (!visible) return
+    setAmountInput(initialSolAmount ?? (isSell ? '10' : '0.05'))
     setTxSignature(null)
     setError(null)
     setQuote(null)
-  }, [visible, outputMint])
+  }, [visible, outputMint, isSell, initialSolAmount])
+
+  function computeBaseUnits(): string | null {
+    const parsed = Number(amountInput)
+    if (!Number.isFinite(parsed) || parsed <= 0) return null
+    return String(Math.max(1, Math.round(parsed * 10 ** inputDecimals)))
+  }
 
   async function handleFetchQuote() {
     setError(null)
     setTxSignature(null)
-    const parsedSol = Number(solAmount)
-    if (!Number.isFinite(parsedSol) || parsedSol <= 0) {
-      setError('Enter a valid SOL amount > 0')
+    const baseUnits = computeBaseUnits()
+    if (!baseUnits) {
+      setError(`Enter a valid ${inputUnitLabel} amount > 0`)
       return
     }
 
-    const userPublicKey =
-      account?.address?.toString() || '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU'
-    const lamports = Math.round(parsedSol * 1_000_000_000)
-
+    const userPublicKey = account?.address?.toString() || LIVE_DEMO_WALLET
     setLoadingQuote(true)
     try {
       const order = await buildJupiterSwapOrder({
-        inputMint: SOL_MINT,
-        outputMint,
-        amount: String(lamports),
+        inputMint,
+        outputMint: jupOutputMint,
+        amount: baseUnits,
         userPublicKey,
         slippageBps: 50,
       })
@@ -77,7 +96,7 @@ export function SwapOrderModal({
       void handleFetchQuote()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, outputMint])
+  }, [visible, outputMint, side])
 
   async function handleSwapSign() {
     setError(null)
@@ -88,13 +107,17 @@ export function SwapOrderModal({
         return
       }
 
+      const baseUnits = computeBaseUnits()
+      if (!baseUnits) {
+        setError(`Enter a valid ${inputUnitLabel} amount > 0`)
+        return
+      }
+
       setSigning(true)
-      const parsedSol = Number(solAmount)
-      const lamports = Math.round(parsedSol * 1_000_000_000)
       const order = await buildJupiterSwapOrder({
-        inputMint: SOL_MINT,
-        outputMint,
-        amount: String(lamports),
+        inputMint,
+        outputMint: jupOutputMint,
+        amount: baseUnits,
         userPublicKey: activeAccount.address.toString(),
         slippageBps: 50,
       })
@@ -121,8 +144,10 @@ export function SwapOrderModal({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 justify-end bg-black/75">
         <View className="rounded-t-3xl bg-[#121722] p-6 border-t border-[#1E2638]">
-          <View className="flex-row items-center justify-between mb-4">
-            <Text className="text-xl font-bold text-[#F8FAFC]">1-Tap Jupiter Swap</Text>
+          <View className="flex-row items-center justify-between mb-3">
+            <Text className="text-xl font-bold text-[#F8FAFC]">
+              {isSell ? `1-Tap Exit ${outputSymbol}` : '1-Tap Jupiter Swap'}
+            </Text>
             <Pressable
               onPress={onClose}
               className="px-3.5 py-1.5 rounded-full bg-[#090C12] border border-[#1E2638]"
@@ -131,20 +156,31 @@ export function SwapOrderModal({
             </Pressable>
           </View>
 
+          {reason ? (
+            <View className="bg-[#FFB020]/15 border border-[#FFB020]/40 rounded-xl px-3 py-2 mb-3">
+              <Text className="text-[#FFB020] text-xs font-semibold">
+                Triggered by {reason.replace(/_/g, ' ')}
+              </Text>
+            </View>
+          ) : null}
+
           <Text className="text-[#8A96AD] text-xs mb-3">
-            SOL → {outputSymbol} ({outputMint.slice(0, 6)}...{outputMint.slice(-4)}) • {chain}
+            {isSell ? `${outputSymbol} → USDC` : `SOL → ${outputSymbol}`} ({outputMint.slice(0, 6)}...
+            {outputMint.slice(-4)}) • {chain}
           </Text>
 
           <View className="bg-[#090C12] border border-[#1E2638] rounded-2xl p-4 mb-3">
-            <Text className="text-[#8A96AD] text-xs mb-1">Pay Amount (SOL)</Text>
+            <Text className="text-[#8A96AD] text-xs mb-1">
+              Pay Amount ({inputUnitLabel})
+            </Text>
             <View className="flex-row items-center justify-between">
               <TextInput
-                value={solAmount}
-                onChangeText={setSolAmount}
+                value={amountInput}
+                onChangeText={setAmountInput}
                 keyboardType="decimal-pad"
                 className="text-[#F8FAFC] text-2xl font-bold flex-1"
                 style={TABULAR}
-                placeholder="0.05"
+                placeholder={defaultAmount}
                 placeholderTextColor="#64748B"
               />
               <Pressable
@@ -203,14 +239,16 @@ export function SwapOrderModal({
             onPress={() => void handleSwapSign()}
             disabled={signing || loadingQuote}
             className={`rounded-full py-4 items-center ${
-              signing ? 'bg-[#00F0FF]/60' : 'bg-[#00F0FF]'
+              signing ? 'bg-[#00F0FF]/60' : isSell ? 'bg-[#FF4D6A]' : 'bg-[#00F0FF]'
             }`}
           >
             <Text className="text-[#090C12] font-bold text-sm">
               {signing
                 ? 'Signing in Wallet...'
                 : account
-                  ? `Confirm 1-Tap Buy ${outputSymbol}`
+                  ? isSell
+                    ? `Confirm 1-Tap Sell ${outputSymbol} → USDC`
+                    : `Confirm 1-Tap Buy ${outputSymbol}`
                   : 'Connect Wallet & Swap'}
             </Text>
           </Pressable>

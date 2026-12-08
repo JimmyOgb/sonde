@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
+import { useLocalSearchParams } from 'expo-router'
 import {
   fetchTokenXray,
   JUP_MINT,
@@ -28,11 +29,23 @@ function extractSolanaMintFromQr(raw: string): string {
 }
 
 export function ScanTab() {
+  const params = useLocalSearchParams<{ mint?: string }>()
   const [permission, requestPermission] = useCameraPermissions()
   const [scannerOpen, setScannerOpen] = useState(false)
   const [mintInput, setMintInput] = useState('')
   const [activeMint, setActiveMint] = useState<string | null>(null)
   const [swapOpen, setSwapOpen] = useState(false)
+
+  useEffect(() => {
+    if (params.mint) {
+      const extracted = extractSolanaMintFromQr(params.mint)
+      if (extracted.length >= 32) {
+        setMintInput(extracted)
+        setActiveMint(extracted)
+        setScannerOpen(false)
+      }
+    }
+  }, [params.mint])
 
   const xrayQuery = useQuery({
     queryKey: ['token-xray', activeMint],
@@ -292,6 +305,17 @@ export function ScanTab() {
                 </View>
               </View>
 
+              {data.insight ? (
+                <View className="bg-[#090C12] border border-[#1E2638] rounded-2xl p-3 mb-3">
+                  <Text className="text-[#00F0FF] text-[11px] font-bold mb-0.5">
+                    {data.insight.title}
+                  </Text>
+                  <Text className="text-[#CBD5E1] text-xs leading-4">
+                    {data.insight.summary}
+                  </Text>
+                </View>
+              ) : null}
+
               {data.reasons.map((reason, idx) => (
                 <Text key={idx} className="text-[#8A96AD] text-xs mb-1">
                   • {reason}
@@ -309,7 +333,7 @@ export function ScanTab() {
             </View>
 
             <Text className="text-center text-[#8A96AD] text-[11px]">
-              Market &amp; onchain data powered by CoinGecko
+              Data by Coingecko API
             </Text>
           </>
         ) : null}

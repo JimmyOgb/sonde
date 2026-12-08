@@ -8,6 +8,8 @@ export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 export const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 export const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 
+export const LIVE_DEMO_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg'
+
 export function sanitizeSolanaError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? 'Unknown error')
   if (
@@ -20,7 +22,10 @@ export function sanitizeSolanaError(err: unknown): string {
   ) {
     return 'Devnet faucet rate-limited on this IP.'
   }
-  const clean = raw.replace(/https?:\/\/\S+/g, '').replace(/npx\s+@solana\/errors[^\n]*/gi, '').trim()
+  const clean = raw
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/npx\s+@solana\/errors[^\n]*/gi, '')
+    .trim()
   return clean.slice(0, 140) || 'Action could not be completed. Please try again.'
 }
 
@@ -37,6 +42,7 @@ export interface WalletHolding {
   priceUsd: number
   valueUsd: number
   change24hPct: number
+  totalReserveInUsd?: number
   sparkline24h: number[]
 }
 
@@ -49,17 +55,51 @@ export interface WatchlistToken {
   sparkline24h: number[]
 }
 
+export type GuardStatus = 'CLEAR' | 'WATCH' | 'ALERT'
+
+export interface WalletGuard {
+  status: GuardStatus
+  healthScore: number
+  flaggedCount: number
+  topRisk: {
+    mint: string
+    symbol: string
+    reason: string
+    deepLink: string
+  } | null
+}
+
+export interface SeekerTier {
+  hasSgt: boolean
+  skrBalance: number
+  hasSkrStake: boolean
+  unlockedGuardSlots: number
+}
+
 export interface WalletPulseResponse {
+  walletAddress: string
   address: string
+  isEmptyWallet: boolean
+  updatedAt: string
+  fetchedAt: string
+  portfolio: {
+    totalValueUsd: number
+    change24hPct: number
+    realizedPnlUsd: number
+    unrealizedPnlUsd: number
+  }
   totalValueUsd: number
   totalHoldings: number
   portfolioChange24hPct: number
+  guard: WalletGuard
   topMover: {
     symbol: string
     name: string
     mint: string
     priceUsd: number
     change24hPct: number
+    whyItMoved: string | null
+    insightSource: 'coingecko_insights' | 'market_delta' | null
   } | null
   pnl: {
     realizedUsd: number
@@ -76,8 +116,16 @@ export interface WalletPulseResponse {
     groupMint: string
     mints: string[]
   }
+  seekerTier: SeekerTier
   attribution: string
-  fetchedAt: string
+}
+
+export interface CoinInsight {
+  title: string
+  summary: string
+  source: 'coingecko_insights' | 'market_delta'
+  coinId: string | null
+  publishedAt: string | null
 }
 
 export interface TokenXrayResponse {
@@ -107,6 +155,7 @@ export interface TokenXrayResponse {
   verdict: 'SAFE' | 'CAUTION' | 'HIGH_RISK'
   riskPoints: number
   reasons: string[]
+  insight: CoinInsight | null
   topHolders: Array<{
     rank: number
     address: string
@@ -143,37 +192,39 @@ export interface TokenXrayResponse {
   fetchedAt: string
 }
 
-export type AlertMetric = 'price_usd' | 'liquidity_usd' | 'top10_holder_pct'
-export type AlertDirection = 'above' | 'below'
-
-export interface AlertRule {
-  id: string
+export interface TokenSearchResult {
   mint: string
-  symbol: string
-  metric: AlertMetric
-  direction: AlertDirection
-  threshold: number
-  createdAt: string
-}
-
-export interface AlertEvaluationResult {
-  id: string | null
-  mint: string
-  symbol: string
   name: string
-  metric: AlertMetric
-  direction: AlertDirection
-  threshold: number
-  currentValue: number
-  triggered: boolean
+  symbol: string
+  imageUrl: string | null
+  priceUsd: number
+  priceChange24hPct: number
+  reserveUsd: number
+  volume24hUsd: number
+  dex: string | null
 }
 
-export interface AlertCheckResponse {
-  evaluatedAt: string
-  triggeredCount: number
-  triggered: AlertEvaluationResult[]
-  results: AlertEvaluationResult[]
-  attribution: string
+export type AlertTriggerType =
+  | 'price_above'
+  | 'price_below'
+  | 'liquidity_below'
+  | 'top_holder_above'
+
+export type AlertSwapSide = 'buy' | 'sell'
+
+export interface StoredAlert {
+  id: string
+  pushToken: string
+  walletAddress: string
+  mint: string
+  symbol: string
+  triggerType: AlertTriggerType
+  threshold: number
+  swapSide: AlertSwapSide
+  cooldownMinutes: number
+  cooldownUntil: number
+  createdAt: string
+  updatedAt: string
 }
 
 export interface SwapOrderResponse {
@@ -207,21 +258,75 @@ export async function fetchTokenXray(mint: string): Promise<TokenXrayResponse> {
   return parseJsonOrThrow<TokenXrayResponse>(res)
 }
 
-export async function checkAlertRules(rules: AlertRule[]): Promise<AlertCheckResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/alerts/check`, {
+export async function searchSolanaTokens(query: string): Promise<{
+  query: string
+  results: TokenSearchResult[]
+  attribution: string
+}> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/tokens/search?q=${encodeURIComponent(query)}`,
+  )
+  return parseJsonOrThrow(res)
+}
+
+export async function fetchAlerts(pushToken: string): Promise<StoredAlert[]> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/alerts?pushToken=${encodeURIComponent(pushToken)}`,
+  )
+  const data = await parseJsonOrThrow<{ alerts: StoredAlert[] }>(res)
+  return data.alerts ?? []
+}
+
+export async function saveRemoteAlert(params: {
+  id?: string
+  pushToken: string
+  walletAddress: string
+  mint: string
+  symbol: string
+  triggerType: AlertTriggerType
+  threshold: number
+  swapSide: AlertSwapSide
+  cooldownMinutes?: number
+}): Promise<StoredAlert> {
+  const res = await fetch(`${API_BASE_URL}/api/alerts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      rules: rules.map((r) => ({
-        id: r.id,
-        mint: r.mint,
-        metric: r.metric,
-        direction: r.direction,
-        threshold: r.threshold,
-      })),
-    }),
+    body: JSON.stringify(params),
   })
-  return parseJsonOrThrow<AlertCheckResponse>(res)
+  const data = await parseJsonOrThrow<{ alert: StoredAlert }>(res)
+  return data.alert
+}
+
+export async function deleteRemoteAlert(
+  pushToken: string,
+  id: string,
+): Promise<boolean> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/alerts?id=${encodeURIComponent(id)}&pushToken=${encodeURIComponent(pushToken)}`,
+    { method: 'DELETE' },
+  )
+  const data = await parseJsonOrThrow<{ deleted: boolean }>(res)
+  return Boolean(data.deleted)
+}
+
+export async function triggerTestDelivery(params: {
+  pushToken: string
+  mint: string
+  symbol: string
+  triggerType: AlertTriggerType
+  swapSide: AlertSwapSide
+  delaySeconds: number
+}): Promise<{
+  delivered: boolean
+  ticketId: string | null
+  liveValue: number
+}> {
+  const res = await fetch(`${API_BASE_URL}/api/alerts/test-delivery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+  return parseJsonOrThrow(res)
 }
 
 export async function buildJupiterSwapOrder(params: {

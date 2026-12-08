@@ -10,7 +10,34 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
-      "package": "com.seekerpulse.app",
+      "googleServicesFile": "./google-services.json",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": false,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "sonde"
+            }
+          ]
+        },
+        {
+          "action": "SEND",
+          "category": [
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "mimeType": "text/plain"
+            }
+          ]
+        }
+      ],
+      "package": "com.jimmyogb.sonde",
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
@@ -25,7 +52,7 @@
     "ios": {
       "icon": "./assets/expo.icon"
     },
-    "name": "SeekerPulse",
+    "name": "Sonde",
     "orientation": "portrait",
     "plugins": [
       [
@@ -36,6 +63,7 @@
         }
       ],
       "expo-router",
+      "./plugins/withShareIntent.js",
       [
         "expo-splash-screen",
         {
@@ -51,7 +79,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow SeekerPulse to scan Solana token QR codes."
+          "cameraPermission": "Allow Sonde to scan Solana token QR codes."
         }
       ],
       [
@@ -65,20 +93,20 @@
         {
           "widgets": [
             {
-              "name": "PulseWidget",
-              "label": "SeekerPulse Portfolio",
+              "name": "SondeWidget",
+              "label": "Sonde Portfolio Guard",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
-              "description": "Live Solana portfolio valuation, 24h change, and top mover. Data by Coingecko API.",
+              "description": "Live Solana Health Shield, PnL, and top mover. Data by Coingecko API.",
               "updatePeriodMillis": 1800000
             }
           ]
         }
       ]
     ],
-    "scheme": "seekerpulse",
+    "scheme": "sonde",
     "slug": "jimmy",
     "userInterfaceStyle": "automatic",
     "web": {
