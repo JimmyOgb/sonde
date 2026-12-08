@@ -1,6 +1,7 @@
 {
   "expo": {
     "android": {
+      "edgeToEdgeEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#0B0F17",
         "backgroundImage": "./assets/images/android-icon-background.png",
@@ -43,6 +44,10 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ]
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#0B0F17",
+      "barStyle": "light-content"
     },
     "experiments": {
       "reactCompiler": true,

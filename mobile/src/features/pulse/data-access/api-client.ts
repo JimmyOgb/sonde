@@ -36,6 +36,7 @@ export interface WalletHolding {
   name: string
   symbol: string
   decimals: number
+  logoUrl?: string | null
   imageUrl: string | null
   coingeckoCoinId: string | null
   balance: number
@@ -50,6 +51,7 @@ export interface WatchlistToken {
   mint: string
   symbol: string
   name: string
+  logoUrl?: string | null
   priceUsd: number
   change24hPct: number
   sparkline24h: number[]
@@ -96,6 +98,7 @@ export interface WalletPulseResponse {
     symbol: string
     name: string
     mint: string
+    logoUrl?: string | null
     priceUsd: number
     change24hPct: number
     whyItMoved: string | null
@@ -133,6 +136,7 @@ export interface TokenXrayResponse {
   name: string
   symbol: string
   decimals: number
+  logoUrl?: string | null
   imageUrl: string | null
   coingeckoCoinId: string | null
   gtScore: number | null
@@ -196,6 +200,7 @@ export interface TokenSearchResult {
   mint: string
   name: string
   symbol: string
+  logoUrl?: string | null
   imageUrl: string | null
   priceUsd: number
   priceChange24hPct: number

@@ -6,6 +6,7 @@ import * as Linking from 'expo-linking'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import {
   ensureSondeNotificationChannel,
@@ -66,7 +67,6 @@ function DeepLinkAndNotificationBridge() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Handle killed / cold-start notification taps
   useEffect(() => {
     if (!lastNotificationResponse) return
     const data = lastNotificationResponse.notification.request.content.data as
@@ -77,7 +77,6 @@ function DeepLinkAndNotificationBridge() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastNotificationResponse])
 
-  // Handle sonde:// deep links and Android Share Sheet URLs/text
   useEffect(() => {
     if (!incomingUrl) return
     routeTo(parseSondeDeepLink(incomingUrl), `url:${incomingUrl}`)
@@ -88,21 +87,24 @@ function DeepLinkAndNotificationBridge() {
 }
 
 function AppTabs() {
+  const insets = useSafeAreaInsets()
+  const bottomPad = Math.max(insets.bottom, 10)
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: '#090C12' },
-        tabBarActiveTintColor: '#00F0FF',
+        sceneStyle: { backgroundColor: '#0B0F17' },
+        tabBarActiveTintColor: '#00E5A0',
         tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: '#64748B',
+        tabBarInactiveTintColor: '#6B7280',
         tabBarStyle: {
-          backgroundColor: '#0C1018',
-          borderTopColor: '#1A2233',
+          backgroundColor: '#0B0F17',
+          borderTopColor: '#1F2937',
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 6,
+          height: 60 + bottomPad,
+          paddingBottom: bottomPad,
+          paddingTop: 8,
         },
         tabBarLabelStyle: {
           fontSize: 11,
@@ -116,11 +118,11 @@ function AppTabs() {
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons
               color={color as string}
-              name={focused ? 'pulse' : 'pulse-outline'}
+              name={focused ? 'pie-chart' : 'pie-chart-outline'}
               size={size}
             />
           ),
-          title: 'Sonde',
+          title: 'Portfolio',
         }}
       />
       <Tabs.Screen
@@ -146,11 +148,23 @@ function AppTabs() {
               size={size}
             />
           ),
-          title: 'X-Ray',
+          title: 'Token X-Ray',
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons
+              color={color as string}
+              name={focused ? 'settings' : 'settings-outline'}
+              size={size}
+            />
+          ),
+          title: 'Settings',
         }}
       />
       <Tabs.Screen name="tools" options={{ href: null }} />
-      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   )
 }

@@ -35,6 +35,7 @@ import {
   registerForSondePushToken,
 } from '../data-access/push-notifications'
 import { SwapOrderModal } from './swap-order-modal'
+import { TokenLogo } from './token-logo'
 
 const TABULAR = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }
 
@@ -268,19 +269,19 @@ export function AlertsTab() {
   const holdings = walletQuery.data?.holdings ?? []
 
   return (
-    <View className="flex-1 bg-[#090C12]">
+    <View className="flex-1 bg-[#0B0F17]">
       <ScrollView
         className="flex-1 px-4 pt-12"
         contentContainerStyle={{ paddingBottom: 32 }}
       >
-        <Text className="text-2xl font-bold text-[#F8FAFC]">51M+ Token Push Alerts</Text>
-        <Text className="text-xs text-[#8A96AD] mb-4">
+        <Text className="text-2xl font-extrabold text-[#F9FAFB]">51M+ Token Push Alerts</Text>
+        <Text className="text-xs text-[#9CA3AF] mb-4">
           Server-side Redis + QStash alerts → killed-state 1-tap MWA swap
         </Text>
 
         {/* Search any of 51M+ Solana tokens */}
-        <View className="bg-[#121722] border border-[#1E2638] rounded-2xl p-4 mb-4">
-          <Text className="text-[#F8FAFC] font-bold text-sm mb-2">
+        <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-4 mb-4">
+          <Text className="text-[#F9FAFB] font-bold text-sm mb-2">
             1. Pick Holding or Search Any SPL Mint
           </Text>
 
@@ -304,15 +305,16 @@ export function AlertsTab() {
                         h.totalReserveInUsd ?? 0,
                       )
                     }
-                    className={`px-3 py-1.5 rounded-full border ${
+                    className={`px-3 py-1.5 rounded-full border flex-row items-center gap-1.5 ${
                       active
-                        ? 'bg-[#00F0FF]/15 border-[#00F0FF]'
-                        : 'bg-[#090C12] border-[#1E2638]'
+                        ? 'bg-[#064E3B]/60 border-[#00E5A0]'
+                        : 'bg-[#0B0F17] border-[#1F2937]'
                     }`}
                   >
+                    <TokenLogo uri={h.logoUrl ?? h.imageUrl} symbol={h.symbol} size={18} />
                     <Text
                       className={`text-xs font-bold ${
-                        active ? 'text-[#00F0FF]' : 'text-[#F8FAFC]'
+                        active ? 'text-[#00E5A0]' : 'text-[#F9FAFB]'
                       }`}
                     >
                       {h.symbol}
@@ -329,18 +331,18 @@ export function AlertsTab() {
               onChangeText={setSearchQuery}
               onSubmitEditing={() => void handleSearchTokens()}
               placeholder="Search ticker (e.g. BONK) or paste SPL mint..."
-              placeholderTextColor="#64748B"
-              className="flex-1 bg-[#090C12] border border-[#1E2638] rounded-xl px-3 py-2.5 text-[#F8FAFC] text-xs"
+              placeholderTextColor="#6B7280"
+              className="flex-1 bg-[#0B0F17] border border-[#1F2937] rounded-xl px-3 py-2.5 text-[#F9FAFB] text-xs"
             />
             <Pressable
               onPress={() => void handleSearchTokens()}
               disabled={searching}
-              className="bg-[#00F0FF] px-4 rounded-xl items-center justify-center"
+              className="bg-[#00E5A0] px-4 rounded-xl items-center justify-center"
             >
               {searching ? (
-                <ActivityIndicator color="#090C12" size="small" />
+                <ActivityIndicator color="#0B0F17" size="small" />
               ) : (
-                <Text className="text-[#090C12] font-bold text-xs">Search</Text>
+                <Text className="text-[#0B0F17] font-bold text-xs">Search</Text>
               )}
             </Pressable>
           </View>
@@ -353,17 +355,24 @@ export function AlertsTab() {
                   onPress={() =>
                     selectToken(item.mint, item.symbol, item.priceUsd, item.reserveUsd)
                   }
-                  className="bg-[#090C12] border border-[#1E2638] rounded-xl p-2.5 flex-row items-center justify-between"
+                  className="bg-[#0B0F17] border border-[#1F2937] rounded-xl p-2.5 flex-row items-center justify-between"
                 >
-                  <View className="flex-1 mr-2">
-                    <Text className="text-[#F8FAFC] font-bold text-xs">
-                      {item.symbol} · {item.name}
-                    </Text>
-                    <Text className="text-[#64748B] text-[11px]" numberOfLines={1}>
-                      {item.mint}
-                    </Text>
+                  <View className="flex-row items-center gap-2.5 flex-1 mr-2">
+                    <TokenLogo
+                      uri={item.logoUrl ?? item.imageUrl}
+                      symbol={item.symbol}
+                      size={28}
+                    />
+                    <View className="flex-1">
+                      <Text className="text-[#F9FAFB] font-bold text-xs">
+                        {item.symbol} · {item.name}
+                      </Text>
+                      <Text className="text-[#6B7280] text-[11px]" numberOfLines={1}>
+                        {item.mint}
+                      </Text>
+                    </View>
                   </View>
-                  <Text className="text-[#00F0FF] text-xs font-semibold" style={TABULAR}>
+                  <Text className="text-[#00E5A0] text-xs font-semibold" style={TABULAR}>
                     ${item.priceUsd.toFixed(5)}
                   </Text>
                 </Pressable>
@@ -373,8 +382,8 @@ export function AlertsTab() {
         </View>
 
         {/* Configure Trigger & Swap Side */}
-        <View className="bg-[#121722] border border-[#1E2638] rounded-2xl p-4 mb-4">
-          <Text className="text-[#F8FAFC] font-bold text-sm mb-2">
+        <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-4 mb-4">
+          <Text className="text-[#F9FAFB] font-bold text-sm mb-2">
             2. Arm {selectedSymbol} Trigger
           </Text>
 
@@ -387,13 +396,13 @@ export function AlertsTab() {
                   onPress={() => applySmartPreset(opt.type)}
                   className={`px-3 py-1.5 rounded-full border ${
                     active
-                      ? 'bg-[#00F0FF]/15 border-[#00F0FF]'
-                      : 'bg-[#090C12] border-[#1E2638]'
+                      ? 'bg-[#064E3B]/60 border-[#00E5A0]'
+                      : 'bg-[#0B0F17] border-[#1F2937]'
                   }`}
                 >
                   <Text
                     className={`text-xs font-semibold ${
-                      active ? 'text-[#00F0FF]' : 'text-[#8A96AD]'
+                      active ? 'text-[#00E5A0]' : 'text-[#9CA3AF]'
                     }`}
                   >
                     {opt.label}
@@ -404,18 +413,18 @@ export function AlertsTab() {
           </View>
 
           <View className="flex-row gap-2 mb-3">
-            <View className="flex-1 bg-[#090C12] border border-[#1E2638] rounded-xl px-3 py-2">
-              <Text className="text-[#8A96AD] text-[10px] mb-0.5">Threshold</Text>
+            <View className="flex-1 bg-[#0B0F17] border border-[#1F2937] rounded-xl px-3 py-2">
+              <Text className="text-[#9CA3AF] text-[10px] mb-0.5">Threshold</Text>
               <TextInput
                 value={thresholdInput}
                 onChangeText={setThresholdInput}
                 keyboardType="decimal-pad"
-                className="text-[#F8FAFC] font-bold text-sm"
+                className="text-[#F9FAFB] font-bold text-sm"
                 style={TABULAR}
               />
             </View>
 
-            <View className="flex-row bg-[#090C12] border border-[#1E2638] rounded-xl p-1 items-center">
+            <View className="flex-row bg-[#0B0F17] border border-[#1F2937] rounded-xl p-1 items-center">
               <Pressable
                 onPress={() => setSwapSide('sell')}
                 className={`px-3 py-2 rounded-lg ${
@@ -424,7 +433,7 @@ export function AlertsTab() {
               >
                 <Text
                   className={`text-xs font-bold ${
-                    swapSide === 'sell' ? 'text-[#090C12]' : 'text-[#8A96AD]'
+                    swapSide === 'sell' ? 'text-[#0B0F17]' : 'text-[#9CA3AF]'
                   }`}
                 >
                   Sell→USDC
@@ -433,12 +442,12 @@ export function AlertsTab() {
               <Pressable
                 onPress={() => setSwapSide('buy')}
                 className={`px-3 py-2 rounded-lg ${
-                  swapSide === 'buy' ? 'bg-[#14F195]' : ''
+                  swapSide === 'buy' ? 'bg-[#00E5A0]' : ''
                 }`}
               >
                 <Text
                   className={`text-xs font-bold ${
-                    swapSide === 'buy' ? 'text-[#090C12]' : 'text-[#8A96AD]'
+                    swapSide === 'buy' ? 'text-[#0B0F17]' : 'text-[#9CA3AF]'
                   }`}
                 >
                   Buy w/SOL
@@ -450,9 +459,9 @@ export function AlertsTab() {
           <Pressable
             onPress={() => void handleArmAlert()}
             disabled={saving}
-            className="bg-[#00F0FF] rounded-full py-3.5 items-center mb-2.5"
+            className="bg-[#00E5A0] rounded-full py-3.5 items-center mb-2.5"
           >
-            <Text className="text-[#090C12] font-bold text-sm">
+            <Text className="text-[#0B0F17] font-bold text-sm">
               {saving ? 'Saving to Redis...' : `Arm ${selectedSymbol} Push Alert`}
             </Text>
           </Pressable>
@@ -460,10 +469,10 @@ export function AlertsTab() {
           <Pressable
             onPress={() => void handleTestLivePush()}
             disabled={testingPush}
-            className="bg-[#14F195]/15 border border-[#14F195]/40 rounded-full py-3 items-center flex-row justify-center gap-2"
+            className="bg-[#064E3B]/45 border border-[#10B981]/50 rounded-full py-3 items-center flex-row justify-center gap-2"
           >
-            <Ionicons name="notifications-outline" size={16} color="#14F195" />
-            <Text className="text-[#14F195] font-bold text-xs">
+            <Ionicons name="notifications-outline" size={16} color="#00E5A0" />
+            <Text className="text-[#00E5A0] font-bold text-xs">
               {testingPush
                 ? 'Dispatching in 5s...'
                 : 'Test Live Push (5s — Swipe App Away)'}
@@ -472,13 +481,13 @@ export function AlertsTab() {
         </View>
 
         {statusBanner ? (
-          <View className="bg-[#14F195]/15 border border-[#14F195]/40 rounded-2xl p-3.5 mb-3">
-            <Text className="text-[#14F195] text-xs font-semibold">{statusBanner}</Text>
+          <View className="bg-[#064E3B]/45 border border-[#10B981]/50 rounded-2xl p-3.5 mb-3">
+            <Text className="text-[#00E5A0] text-xs font-semibold">{statusBanner}</Text>
           </View>
         ) : null}
 
         {error ? (
-          <View className="bg-[#FB7185]/15 border border-[#FB7185]/40 rounded-2xl p-3.5 mb-3">
+          <View className="bg-[#4C0519]/45 border border-[#FB7185]/45 rounded-2xl p-3.5 mb-3">
             <Text className="text-[#FB7185] text-xs">{error}</Text>
           </View>
         ) : null}
@@ -486,62 +495,68 @@ export function AlertsTab() {
         {/* Armed Alerts List */}
         <View className="mb-4">
           <View className="flex-row items-center justify-between mb-2">
-            <Text className="text-[#F8FAFC] font-bold text-base">
+            <Text className="text-[#F9FAFB] font-bold text-base">
               Armed Cloud Alerts ({alerts.length})
             </Text>
-            {loadingAlerts ? <ActivityIndicator color="#00F0FF" size="small" /> : null}
+            {loadingAlerts ? <ActivityIndicator color="#00E5A0" size="small" /> : null}
           </View>
 
           {alerts.length === 0 ? (
-            <View className="bg-[#121722] border border-[#1E2638] rounded-2xl p-4">
-              <Text className="text-[#8A96AD] text-xs">
+            <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-4">
+              <Text className="text-[#9CA3AF] text-xs">
                 No armed cloud alerts yet. Select a token above and tap Arm Push Alert.
               </Text>
             </View>
           ) : (
             <View className="gap-2.5">
-              {alerts.map((a) => (
-                <View
-                  key={a.id}
-                  className="bg-[#121722] border border-[#1E2638] rounded-2xl p-3.5 flex-row items-center justify-between"
-                >
-                  <View className="flex-1 mr-2">
-                    <Text className="text-[#F8FAFC] font-bold text-sm">
-                      {a.symbol} · {a.triggerType.replace(/_/g, ' ')}
-                    </Text>
-                    <Text className="text-[#8A96AD] text-xs" style={TABULAR}>
-                      Threshold: {a.threshold} · Action: {a.swapSide.toUpperCase()}
-                    </Text>
-                  </View>
+              {alerts.map((a) => {
+                const matchedLogo = holdings.find((h) => h.lookupMint === a.mint)?.logoUrl
+                return (
+                  <View
+                    key={a.id}
+                    className="bg-[#111827] border border-[#1F2937] rounded-2xl p-3.5 flex-row items-center justify-between"
+                  >
+                    <View className="flex-row items-center gap-2.5 flex-1 mr-2">
+                      <TokenLogo uri={matchedLogo} symbol={a.symbol} size={30} />
+                      <View className="flex-1">
+                        <Text className="text-[#F9FAFB] font-bold text-sm">
+                          {a.symbol} · {a.triggerType.replace(/_/g, ' ')}
+                        </Text>
+                        <Text className="text-[#9CA3AF] text-xs" style={TABULAR}>
+                          Threshold: {a.threshold} · Action: {a.swapSide.toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
 
-                  <View className="flex-row items-center gap-2">
-                    <Pressable
-                      onPress={() =>
-                        setSwapTarget({
-                          mint: a.mint,
-                          symbol: a.symbol,
-                          side: a.swapSide,
-                        })
-                      }
-                      className="bg-[#00F0FF]/15 border border-[#00F0FF]/40 px-3 py-1.5 rounded-full"
-                    >
-                      <Text className="text-[#00F0FF] text-xs font-bold">Swap</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void handleDeleteAlert(a.id)}
-                      className="p-1.5"
-                    >
-                      <Ionicons name="trash-outline" size={16} color="#FB7185" />
-                    </Pressable>
+                    <View className="flex-row items-center gap-2">
+                      <Pressable
+                        onPress={() =>
+                          setSwapTarget({
+                            mint: a.mint,
+                            symbol: a.symbol,
+                            side: a.swapSide,
+                          })
+                        }
+                        className="bg-[#064E3B]/60 border border-[#10B981]/50 px-3 py-1.5 rounded-full"
+                      >
+                        <Text className="text-[#00E5A0] text-xs font-bold">Swap</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void handleDeleteAlert(a.id)}
+                        className="p-1.5"
+                      >
+                        <Ionicons name="trash-outline" size={16} color="#FB7185" />
+                      </Pressable>
+                    </View>
                   </View>
-                </View>
-              ))}
+                )
+              })}
             </View>
           )}
         </View>
 
-        <Text className="text-center text-[#64748B] text-xs mt-2">
-          Data by Coingecko API
+        <Text className="text-center text-[#6B7280] text-xs mt-2">
+          Data by CoinGecko API
         </Text>
       </ScrollView>
 

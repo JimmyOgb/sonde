@@ -239,10 +239,10 @@ export function SwapOrderModal({
             onPress={() => void handleSwapSign()}
             disabled={signing || loadingQuote}
             className={`rounded-full py-4 items-center ${
-              signing ? 'bg-[#00F0FF]/60' : isSell ? 'bg-[#FF4D6A]' : 'bg-[#00F0FF]'
+              signing ? 'bg-[#00E5A0]/60' : isSell ? 'bg-[#FB7185]' : 'bg-[#00E5A0]'
             }`}
           >
-            <Text className="text-[#090C12] font-bold text-sm">
+            <Text className="text-[#0B0F17] font-bold text-sm">
               {signing
                 ? 'Signing in Wallet...'
                 : account

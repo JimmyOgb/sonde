@@ -17,6 +17,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { requestWidgetUpdate } from 'react-native-android-widget'
 import {
   isOnboardingDismissed,
+  loadCachedExpoPushToken,
   saveWidgetSnapshot,
   setOnboardingDismissed,
   type WidgetSnapshot,
@@ -26,12 +27,12 @@ import {
   LIVE_DEMO_WALLET,
   sanitizeSolanaError,
   SKR_MINT,
-  SOL_MINT,
   type WalletPulseResponse,
 } from '../data-access/api-client'
 import { SondeWidget } from '../widget/PulseWidget'
 import { Sparkline } from './sparkline'
 import { SwapOrderModal } from './swap-order-modal'
+import { TokenLogo } from './token-logo'
 
 const TABULAR = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }
 
@@ -77,6 +78,7 @@ export function PulseTab() {
   const [hideBalance, setHideBalance] = useState(false)
   const [copiedToast, setCopiedToast] = useState(false)
   const [widgetSyncToast, setWidgetSyncToast] = useState<string | null>(null)
+  const [widgetPinned, setWidgetPinned] = useState(false)
   const [swapTarget, setSwapTarget] = useState<{
     mint: string
     symbol: string
@@ -88,6 +90,7 @@ export function PulseTab() {
   const connectedAddress = account?.address?.toString() ?? ''
   const activeAddress =
     previewLiveWallet || !connectedAddress ? LIVE_DEMO_WALLET : connectedAddress
+  const hasPushToken = Boolean(loadCachedExpoPushToken())
 
   const pulseQuery = useQuery({
     queryKey: ['sonde-wallet', activeAddress],
@@ -117,8 +120,9 @@ export function PulseTab() {
       }).catch(() => undefined)
     }
     if (manual) {
+      setWidgetPinned(true)
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      setWidgetSyncToast('SondeWidget synced!')
+      setWidgetSyncToast('SondeWidget Synced!')
       setTimeout(() => setWidgetSyncToast(null), 2200)
     }
   }
@@ -156,6 +160,7 @@ export function PulseTab() {
   const realizedPnl = data?.portfolio?.realizedPnlUsd ?? data?.pnl?.realizedUsd ?? 0
   const unrealizedPnl =
     data?.portfolio?.unrealizedPnlUsd ?? data?.pnl?.unrealizedUsd ?? 0
+  const pnl24hDeltaUsd = totalUsd * (changePct / 100)
   const isPositive = changePct >= 0
 
   const guard = data?.guard ?? {
@@ -168,22 +173,28 @@ export function PulseTab() {
     guard.status === 'ALERT'
       ? {
           color: '#FB7185',
-          bg: 'bg-[#FB7185]/15',
-          border: 'border-[#FB7185]/40',
+          cardBg: 'bg-[#4C0519]/45',
+          cardBorder: 'border-[#FB7185]/45',
+          pillBg: 'bg-[#881337]/50',
+          pillBorder: 'border-[#FB7185]/70',
           icon: 'shield-half' as const,
         }
       : guard.status === 'WATCH'
         ? {
             color: '#FBBF24',
-            bg: 'bg-[#FBBF24]/15',
-            border: 'border-[#FBBF24]/40',
+            cardBg: 'bg-[#451A03]/45',
+            cardBorder: 'border-[#FBBF24]/45',
+            pillBg: 'bg-[#78350F]/40',
+            pillBorder: 'border-[#FBBF24]/70',
             icon: 'shield-outline' as const,
           }
         : {
-            color: '#14F195',
-            bg: 'bg-[#14F195]/15',
-            border: 'border-[#14F195]/40',
-            icon: 'shield-checkmark' as const,
+            color: '#00E5A0',
+            cardBg: 'bg-[#064E3B]/35',
+            cardBorder: 'border-[#10B981]/45',
+            pillBg: 'bg-[#065F46]/45',
+            pillBorder: 'border-[#00E5A0]/70',
+            icon: 'shield-checkmark-outline' as const,
           }
 
   const seekerTier = data?.seekerTier ?? {
@@ -192,205 +203,136 @@ export function PulseTab() {
     hasSkrStake: false,
     unlockedGuardSlots: data?.sgt?.verified ? 10 : 2,
   }
+  const tierLabel = seekerTier.hasSgt
+    ? 'TIER 2'
+    : seekerTier.skrBalance > 0 || seekerTier.hasSkrStake
+      ? 'TIER 1'
+      : 'STANDARD'
 
   return (
-    <View className="flex-1 bg-[#090C12]">
+    <View className="flex-1 bg-[#0B0F17]">
       <ScrollView
         className="flex-1 px-4 pt-12"
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 28 }}
         refreshControl={
           <RefreshControl
             refreshing={pulseQuery.isRefetching}
             onRefresh={() => void pulseQuery.refetch()}
-            tintColor="#00F0FF"
+            tintColor="#00E5A0"
           />
         }
       >
-        {/* Top Bar */}
-        <View className="flex-row items-center justify-between mb-4">
+        {/* Header */}
+        <View className="flex-row items-center justify-between mb-3">
           <View className="flex-row items-center gap-2">
-            <Text className="text-2xl font-bold text-[#F8FAFC]">Sonde</Text>
-            {seekerTier.hasSgt ? (
-              <View className="bg-[#14F195]/15 border border-[#14F195]/40 px-2.5 py-0.5 rounded-full">
-                <Text className="text-[#14F195] text-[11px] font-bold">SGT</Text>
-              </View>
-            ) : null}
+            <Ionicons name="pulse" size={24} color="#00E5A0" />
+            <Text className="text-2xl font-extrabold text-[#F9FAFB]">Sonde</Text>
           </View>
 
           <View className="flex-row items-center gap-2">
             <Pressable
               onPress={() => void handleWalletToggle()}
-              className="bg-[#121722] border border-[#1E2638] px-3.5 py-2 rounded-full flex-row items-center gap-1.5"
+              className="bg-[#111827] border border-[#1F2937] px-3 py-1.5 rounded-xl flex-row items-center gap-2"
             >
               <View
                 className={`w-2 h-2 rounded-full ${
-                  account ? 'bg-[#14F195]' : 'bg-[#00F0FF]'
+                  account ? 'bg-[#00E5A0]' : 'bg-[#6B7280]'
                 }`}
               />
-              <Text className="text-[#F8FAFC] text-xs font-semibold">
-                {account
-                  ? `${account.address.toString().slice(0, 4)}..${account.address.toString().slice(-4)}`
-                  : 'Connect MWA'}
-              </Text>
+              <View>
+                <Text
+                  className={`text-[11px] font-bold ${
+                    account ? 'text-[#00E5A0]' : 'text-[#F9FAFB]'
+                  }`}
+                >
+                  {account ? 'Connected' : 'Connect MWA'}
+                </Text>
+                <Text className="text-[10px] text-[#9CA3AF]" style={TABULAR}>
+                  {account
+                    ? `MWA • ${account.address.toString().slice(0, 5)}...${account.address.toString().slice(-4)}`
+                    : 'Solana Mobile'}
+                </Text>
+              </View>
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/settings')}
-              className="bg-[#121722] border border-[#1E2638] p-2 rounded-full"
+              className="bg-[#111827] border border-[#1F2937] p-2.5 rounded-full"
             >
-              <Ionicons name="settings-outline" size={16} color="#8A96AD" />
+              <Ionicons name="settings-outline" size={16} color="#9CA3AF" />
             </Pressable>
           </View>
         </View>
 
-        {/* Dismissible 3-Step Onboarding */}
+        {/* Compact Guard Status Strip */}
         {!onboardingHidden ? (
-          <View className="bg-[#121722] border border-[#00F0FF]/35 rounded-2xl p-4 mb-4">
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-[#00F0FF] text-xs font-bold uppercase tracking-wider">
-                Quick Setup (3 Steps)
+          <View className="bg-[#111827] border border-[#1F2937] rounded-xl px-3 py-2 mb-3 flex-row items-center justify-between">
+            <View className="flex-row items-center gap-1.5 flex-1">
+              <Ionicons name="checkmark-circle" size={14} color="#00E5A0" />
+              <Text className="text-[#9CA3AF] text-[11px]" numberOfLines={1}>
+                <Text className="text-[#F9FAFB] font-semibold">Guard:</Text>{' '}
+                {account ? '✓ MWA' : '○ MWA'} • {widgetPinned ? '✓ Widget' : '○ Widget'} •{' '}
+                {hasPushToken ? '✓ Alerts' : '○ Alerts'}
               </Text>
-              <Pressable
-                onPress={() => {
-                  setOnboardingDismissed(true)
-                  setOnboardingHidden(true)
-                }}
-              >
-                <Text className="text-[#8A96AD] text-xs font-semibold">Dismiss</Text>
-              </Pressable>
             </View>
-            <Text className="text-[#F8FAFC] text-xs leading-5">
-              1. Connect MWA → 2. Pin <Text className="font-bold">SondeWidget</Text> → 3. Arm
-              Holdings Guard
-            </Text>
+            <Pressable
+              onPress={() => {
+                setOnboardingDismissed(true)
+                setOnboardingHidden(true)
+              }}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={14} color="#6B7280" />
+            </Pressable>
           </View>
         ) : null}
 
-        {/* Judge Preview Toggle */}
-        <Pressable
-          onPress={() => {
-            setPreviewLiveWallet((prev) => !prev)
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-          }}
-          className={`mb-4 rounded-2xl px-4 py-2.5 border flex-row items-center justify-between ${
-            previewLiveWallet || !connectedAddress
-              ? 'bg-[#00F0FF]/10 border-[#00F0FF]/35'
-              : 'bg-[#121722] border-[#1E2638]'
-          }`}
-        >
-          <View className="flex-row items-center gap-2">
-            <Ionicons name="eye-outline" size={16} color="#00F0FF" />
-            <Text className="text-[#F8FAFC] text-xs font-semibold">
-              {previewLiveWallet || !connectedAddress
-                ? 'Previewing Live Active Solana Wallet'
-                : 'Preview Live Active Wallet'}
-            </Text>
-          </View>
-          <Text className="text-[#00F0FF] text-[11px] font-bold">
-            {previewLiveWallet ? 'Use MWA' : connectedAddress ? 'Preview' : 'Live'}
-          </Text>
-        </Pressable>
-
-        {/* Hero Bag Value & PnL */}
-        <View className="bg-[#121722] border border-[#1E2638] rounded-3xl p-5 mb-4">
-          <View className="flex-row items-center justify-between mb-1">
-            <Pressable
-              onPress={() => void handleCopyAddress()}
-              className="flex-row items-center gap-1.5"
-            >
-              <Text className="text-[#8A96AD] text-xs" style={TABULAR}>
-                {activeAddress.slice(0, 6)}...{activeAddress.slice(-6)}
-              </Text>
-              <Ionicons name="copy-outline" size={12} color="#8A96AD" />
-              {copiedToast ? (
-                <Text className="text-[#14F195] text-[11px] font-semibold">Copied</Text>
-              ) : null}
-            </Pressable>
-
-            <Pressable onPress={() => setHideBalance((v) => !v)}>
-              <Ionicons
-                name={hideBalance ? 'eye-off-outline' : 'eye-outline'}
-                size={16}
-                color="#8A96AD"
-              />
-            </Pressable>
-          </View>
-
-          <Text className="text-4xl font-bold text-[#F8FAFC] mt-1" style={TABULAR}>
-            {hideBalance
-              ? '••••••'
-              : `$${totalUsd.toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}`}
-          </Text>
-
-          <View className="flex-row items-center gap-3 mt-2">
-            <Text
-              className={`text-sm font-semibold ${
-                isPositive ? 'text-[#14F195]' : 'text-[#FB7185]'
-              }`}
-              style={TABULAR}
-            >
-              {isPositive ? '+' : ''}
-              {changePct.toFixed(2)}% (24h)
-            </Text>
-            <Text className="text-[#64748B] text-xs">•</Text>
-            <Text className="text-[#8A96AD] text-xs" style={TABULAR}>
-              Realized {hideBalance ? '•••' : formatSignedUsd(realizedPnl)}
-            </Text>
-            <Text className="text-[#64748B] text-xs">•</Text>
-            <Text className="text-[#8A96AD] text-xs" style={TABULAR}>
-              Unreal {hideBalance ? '•••' : formatSignedUsd(unrealizedPnl)}
-            </Text>
-          </View>
-
-          {/* Sync Home Widget Now */}
-          <View className="flex-row items-center gap-2 mt-4">
-            <Pressable
-              onPress={() => {
-                if (data) void syncWidget(data, true)
-              }}
-              className="flex-1 bg-[#090C12] border border-[#1E2638] rounded-full py-2.5 px-3 flex-row items-center justify-center gap-1.5"
-            >
-              <Ionicons name="sync-outline" size={14} color="#00F0FF" />
-              <Text className="text-[#00F0FF] text-xs font-bold">
-                {widgetSyncToast || 'Sync Home Widget Now'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() =>
-                setSwapTarget({
-                  mint: SKR_MINT,
-                  symbol: 'SKR',
-                  side: 'buy',
-                })
-              }
-              className="bg-[#14F195]/15 border border-[#14F195]/40 rounded-full py-2.5 px-4"
-            >
-              <Text className="text-[#14F195] text-xs font-bold">Swap to SKR</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Holdings Guard Shield */}
-        <View className={`rounded-3xl p-4 mb-4 border ${shieldMeta.bg} ${shieldMeta.border}`}>
-          <View className="flex-row items-center justify-between mb-1.5">
+        {/* Empty-Wallet Judge Preview Toggle */}
+        {!connectedAddress || data?.isEmptyWallet || previewLiveWallet ? (
+          <Pressable
+            onPress={() => {
+              setPreviewLiveWallet((prev) => !prev)
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+            }}
+            className="bg-[#111827] border border-[#1F2937] rounded-xl px-3.5 py-2 mb-3 flex-row items-center justify-between"
+          >
             <View className="flex-row items-center gap-2">
-              <Ionicons name={shieldMeta.icon} size={18} color={shieldMeta.color} />
-              <Text className="text-[#F8FAFC] font-bold text-sm">
-                Holdings Guard Shield: {guard.status}
+              <Ionicons name="eye-outline" size={14} color="#00E5A0" />
+              <Text className="text-[#E5E7EB] text-xs font-medium">
+                {previewLiveWallet || !connectedAddress
+                  ? 'Previewing Live Active Wallet'
+                  : 'Preview Live Active Wallet'}
               </Text>
             </View>
-            <Text className="font-bold text-xs" style={{ color: shieldMeta.color }}>
-              Score {guard.healthScore}/100
+            <Text className="text-[#00E5A0] text-xs font-bold">
+              {previewLiveWallet ? 'Use MWA' : connectedAddress ? 'Preview' : 'Live'}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {/* Holdings Guard Shield Card */}
+        <View
+          className={`rounded-2xl p-4 mb-3.5 border ${shieldMeta.cardBg} ${shieldMeta.cardBorder}`}
+        >
+          <Text className="text-[#D1D5DB] text-[11px] font-bold uppercase tracking-wider mb-2.5">
+            Holdings Guard Shield
+          </Text>
+
+          <View
+            className={`rounded-xl px-3.5 py-2.5 border flex-row items-center gap-2 mb-2.5 ${shieldMeta.pillBg} ${shieldMeta.pillBorder}`}
+          >
+            <Ionicons name={shieldMeta.icon} size={18} color={shieldMeta.color} />
+            <Text
+              className="font-extrabold text-sm tracking-wide"
+              style={[{ color: shieldMeta.color }, TABULAR]}
+            >
+              {guard.status} • {guard.healthScore} / 100 HEALTH SCORE
             </Text>
           </View>
 
           {guard.topRisk ? (
-            <View className="mt-1">
-              <Text className="text-[#CBD5E1] text-xs mb-2.5">
+            <View>
+              <Text className="text-[#E5E7EB] text-xs mb-2.5">
                 {guard.topRisk.symbol}: {guard.topRisk.reason}
               </Text>
               <View className="flex-row gap-2">
@@ -401,9 +343,9 @@ export function PulseTab() {
                       params: { mint: guard.topRisk!.mint },
                     })
                   }
-                  className="flex-1 bg-[#090C12] border border-[#1E2638] rounded-full py-2 items-center"
+                  className="flex-1 bg-[#111827] border border-[#1F2937] rounded-xl py-2 items-center"
                 >
-                  <Text className="text-[#F8FAFC] text-xs font-semibold">Open X-Ray</Text>
+                  <Text className="text-[#F9FAFB] text-xs font-semibold">Open X-Ray</Text>
                 </Pressable>
                 <Pressable
                   onPress={() =>
@@ -414,72 +356,184 @@ export function PulseTab() {
                       reason: 'guard_risk',
                     })
                   }
-                  className="flex-1 bg-[#FB7185] rounded-full py-2 items-center"
+                  className="flex-1 bg-[#FB7185] rounded-xl py-2 items-center"
                 >
-                  <Text className="text-[#090C12] text-xs font-bold">1-Tap Exit Swap</Text>
+                  <Text className="text-[#0B0F17] text-xs font-bold">1-Tap Exit Swap</Text>
                 </Pressable>
               </View>
             </View>
           ) : (
-            <Text className="text-[#CBD5E1] text-xs">
-              All held SPL tokens pass liquidity & drawdown checks.
+            <Text className="text-[#D1D5DB] text-xs">
+              All {data?.holdings.length ?? 0} holdings secure • No high-risk anomalies detected
             </Text>
           )}
         </View>
 
-        {/* Today's Top Mover + CoinGecko Insights */}
-        {data?.topMover ? (
-          <View className="bg-[#121722] border border-[#1E2638] rounded-2xl p-4 mb-4">
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-[#8A96AD] text-xs font-semibold uppercase">
-                Today&apos;s Top Mover
-              </Text>
+        {/* Portfolio Card */}
+        <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-4 mb-3.5">
+          <View className="flex-row items-center justify-between mb-1">
+            <Text className="text-[#9CA3AF] text-[11px] font-bold uppercase tracking-wider">
+              Portfolio
+            </Text>
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                onPress={() => void handleCopyAddress()}
+                className="flex-row items-center gap-1"
+              >
+                <Text className="text-[#6B7280] text-[11px]" style={TABULAR}>
+                  {activeAddress.slice(0, 5)}...{activeAddress.slice(-4)}
+                </Text>
+                <Ionicons name="copy-outline" size={11} color="#6B7280" />
+                {copiedToast ? (
+                  <Text className="text-[#00E5A0] text-[10px] font-bold">Copied</Text>
+                ) : null}
+              </Pressable>
+              <Pressable onPress={() => setHideBalance((v) => !v)}>
+                <Ionicons
+                  name={hideBalance ? 'eye-off-outline' : 'eye-outline'}
+                  size={15}
+                  color="#9CA3AF"
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <Text className="text-4xl font-extrabold text-[#FFFFFF] mt-0.5" style={TABULAR}>
+            {hideBalance
+              ? '••••••'
+              : `$${totalUsd.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`}
+          </Text>
+
+          <View className="flex-row mt-2.5 mb-3">
+            <View
+              className={`px-2.5 py-1 rounded-lg ${
+                isPositive ? 'bg-[#064E3B]/70' : 'bg-[#4C0519]/70'
+              }`}
+            >
               <Text
                 className={`text-xs font-bold ${
-                  data.topMover.change24hPct >= 0 ? 'text-[#14F195]' : 'text-[#FB7185]'
+                  isPositive ? 'text-[#00E5A0]' : 'text-[#FB7185]'
                 }`}
                 style={TABULAR}
               >
-                {data.topMover.symbol} {data.topMover.change24hPct >= 0 ? '+' : ''}
-                {data.topMover.change24hPct.toFixed(2)}%
+                {isPositive ? '+' : ''}
+                {changePct.toFixed(2)}% ({formatSignedUsd(pnl24hDeltaUsd)}) 24h
               </Text>
             </View>
-            <Text className="text-[#F8FAFC] text-xs leading-5">
+          </View>
+
+          <View className="flex-row gap-2.5">
+            <View className="flex-1 bg-[#0B0F17] border border-[#1F2937] rounded-xl px-3 py-2">
+              <Text className="text-[#9CA3AF] text-xs" style={TABULAR}>
+                Realized:{' '}
+                <Text
+                  className={`font-bold ${
+                    realizedPnl >= 0 ? 'text-[#00E5A0]' : 'text-[#FB7185]'
+                  }`}
+                >
+                  {hideBalance ? '•••' : formatSignedUsd(realizedPnl)}
+                </Text>
+              </Text>
+            </View>
+            <View className="flex-1 bg-[#0B0F17] border border-[#1F2937] rounded-xl px-3 py-2">
+              <Text className="text-[#9CA3AF] text-xs" style={TABULAR}>
+                Unrealized:{' '}
+                <Text
+                  className={`font-bold ${
+                    unrealizedPnl >= 0 ? 'text-[#00E5A0]' : 'text-[#FB7185]'
+                  }`}
+                >
+                  {hideBalance ? '•••' : formatSignedUsd(unrealizedPnl)}
+                </Text>
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Today's Top Mover */}
+        {data?.topMover ? (
+          <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-4 mb-3.5">
+            <Text className="text-[#9CA3AF] text-[11px] font-bold uppercase tracking-wider mb-2">
+              Today&apos;s Top Mover
+            </Text>
+            <View className="flex-row items-center gap-2.5 mb-2">
+              <TokenLogo
+                uri={data.topMover.logoUrl}
+                symbol={data.topMover.symbol}
+                size={26}
+              />
+              <Text className="text-[#F9FAFB] font-extrabold text-base" style={TABULAR}>
+                {data.topMover.symbol} • ${data.topMover.priceUsd.toFixed(data.topMover.priceUsd < 0.01 ? 5 : 2)}{' '}
+                <Text
+                  className={
+                    data.topMover.change24hPct >= 0 ? 'text-[#00E5A0]' : 'text-[#FB7185]'
+                  }
+                >
+                  ({data.topMover.change24hPct >= 0 ? '+' : ''}
+                  {data.topMover.change24hPct.toFixed(2)}%)
+                </Text>
+              </Text>
+            </View>
+            <Text className="text-[#9CA3AF] text-xs leading-5">
+              CoinGecko Insight:{' '}
               {data.topMover.whyItMoved ||
-                `${data.topMover.symbol} moved ${data.topMover.change24hPct.toFixed(2)}% over 24h.`}
+                `${data.topMover.symbol} moved ${data.topMover.change24hPct.toFixed(2)}% over the last 24h.`}
             </Text>
           </View>
         ) : null}
 
         {/* Seeker Tier Card */}
-        <View className="bg-[#121722] border border-[#1E2638] rounded-2xl p-4 mb-4 flex-row items-center justify-between">
-          <View>
-            <Text className="text-[#F8FAFC] text-sm font-bold">
-              Seeker Tier · {seekerTier.unlockedGuardSlots} Alert Slots
+        <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-4 mb-3.5">
+          <View className="flex-row items-center justify-between mb-1.5">
+            <Text className="text-[#9CA3AF] text-[11px] font-bold uppercase tracking-wider">
+              Seeker Tier • {tierLabel}
             </Text>
-            <Text className="text-[#8A96AD] text-xs mt-0.5" style={TABULAR}>
-              SGT: {seekerTier.hasSgt ? 'Verified' : 'Unverified'} · $SKR:{' '}
-              {seekerTier.skrBalance.toFixed(2)}
-              {seekerTier.hasSkrStake ? ' (Staked)' : ''}
-            </Text>
+            <Pressable
+              onPress={() =>
+                setSwapTarget({
+                  mint: SKR_MINT,
+                  symbol: 'SKR',
+                  side: 'buy',
+                })
+              }
+              className="bg-[#064E3B]/60 border border-[#10B981]/50 px-3 py-1 rounded-full"
+            >
+              <Text className="text-[#00E5A0] text-[11px] font-bold">Swap to SKR</Text>
+            </Pressable>
           </View>
-          <Pressable
-            onPress={() => router.push('/alerts')}
-            className="bg-[#00F0FF]/15 border border-[#00F0FF]/40 px-3 py-1.5 rounded-full"
-          >
-            <Text className="text-[#00F0FF] text-xs font-bold">Arm Alerts</Text>
-          </Pressable>
+          <Text className="text-[#E5E7EB] text-xs" style={TABULAR}>
+            {seekerTier.hasSgt ? 'SGT Holder' : 'SGT Unverified'} •{' '}
+            {seekerTier.skrBalance.toLocaleString('en-US', { maximumFractionDigits: 2 })} $SKR
+            {seekerTier.hasSkrStake ? ' Staked' : ''} • {seekerTier.unlockedGuardSlots} Alerts
+            Unlocked
+          </Text>
         </View>
 
+        {/* Sync SondeWidget Button */}
+        <Pressable
+          onPress={() => {
+            if (data) void syncWidget(data, true)
+          }}
+          className="bg-[#111827] border border-[#1F2937] rounded-2xl py-3.5 px-4 mb-4 flex-row items-center justify-center gap-2"
+        >
+          <Ionicons name="logo-android" size={18} color="#00E5A0" />
+          <Text className="text-[#F9FAFB] text-sm font-bold">
+            {widgetSyncToast || 'Sync SondeWidget to Home Screen'}
+          </Text>
+        </Pressable>
+
         {pulseQuery.isLoading ? (
-          <View className="py-8 items-center">
-            <ActivityIndicator color="#00F0FF" />
-            <Text className="text-[#8A96AD] text-xs mt-2">
+          <View className="py-6 items-center">
+            <ActivityIndicator color="#00E5A0" />
+            <Text className="text-[#9CA3AF] text-xs mt-2">
               Loading CoinGecko Solana telemetry...
             </Text>
           </View>
         ) : pulseQuery.error ? (
-          <View className="bg-[#121722] border border-[#FB7185]/40 rounded-2xl p-4 mb-4">
+          <View className="bg-[#111827] border border-[#FB7185]/40 rounded-2xl p-4 mb-4">
             <Text className="text-[#FB7185] text-xs">
               {sanitizeSolanaError(pulseQuery.error)}
             </Text>
@@ -489,10 +543,10 @@ export function PulseTab() {
         {/* Holdings List */}
         {data && data.holdings.length > 0 ? (
           <View className="mb-4">
-            <Text className="text-[#F8FAFC] font-bold text-base mb-2.5">
+            <Text className="text-[#9CA3AF] text-[11px] font-bold uppercase tracking-wider mb-2.5">
               Holdings ({data.holdings.length})
             </Text>
-            <View className="gap-2.5">
+            <View className="gap-2">
               {data.holdings.map((h) => {
                 const pos = h.change24hPct >= 0
                 return (
@@ -504,29 +558,36 @@ export function PulseTab() {
                         params: { mint: h.lookupMint },
                       })
                     }
-                    className="bg-[#121722] border border-[#1E2638] rounded-2xl p-3.5 flex-row items-center justify-between"
+                    className="bg-[#111827] border border-[#1F2937] rounded-2xl p-3.5 flex-row items-center justify-between"
                   >
-                    <View className="flex-1 mr-2">
-                      <Text className="text-[#F8FAFC] font-bold text-sm">{h.symbol}</Text>
-                      <Text className="text-[#8A96AD] text-xs" style={TABULAR}>
-                        {h.balance.toLocaleString('en-US', { maximumFractionDigits: 4 })} · $
-                        {h.priceUsd.toFixed(4)}
-                      </Text>
+                    <View className="flex-row items-center gap-3 flex-1 mr-2">
+                      <TokenLogo
+                        uri={h.logoUrl ?? h.imageUrl}
+                        symbol={h.symbol}
+                        size={34}
+                      />
+                      <View className="flex-1">
+                        <Text className="text-[#F9FAFB] font-bold text-sm">{h.symbol}</Text>
+                        <Text className="text-[#9CA3AF] text-xs" style={TABULAR}>
+                          {h.balance.toLocaleString('en-US', { maximumFractionDigits: 4 })} · $
+                          {h.priceUsd.toFixed(h.priceUsd < 0.01 ? 5 : 4)}
+                        </Text>
+                      </View>
                     </View>
 
                     {h.sparkline24h.length > 1 ? (
                       <View className="mx-2">
-                        <Sparkline data={h.sparkline24h} positive={pos} width={56} height={24} />
+                        <Sparkline data={h.sparkline24h} positive={pos} width={52} height={22} />
                       </View>
                     ) : null}
 
                     <View className="items-end">
-                      <Text className="text-[#F8FAFC] font-bold text-sm" style={TABULAR}>
+                      <Text className="text-[#F9FAFB] font-bold text-sm" style={TABULAR}>
                         {hideBalance ? '••••' : `$${h.valueUsd.toFixed(2)}`}
                       </Text>
                       <Text
                         className={`text-xs font-semibold ${
-                          pos ? 'text-[#14F195]' : 'text-[#FB7185]'
+                          pos ? 'text-[#00E5A0]' : 'text-[#FB7185]'
                         }`}
                         style={TABULAR}
                       >
@@ -544,7 +605,7 @@ export function PulseTab() {
         {/* Popular Watchlist */}
         {data?.popularWatchlist && data.popularWatchlist.length > 0 ? (
           <View className="mb-4">
-            <Text className="text-[#F8FAFC] font-bold text-base mb-2.5">
+            <Text className="text-[#9CA3AF] text-[11px] font-bold uppercase tracking-wider mb-2.5">
               Solana Watchlist
             </Text>
             <View className="gap-2">
@@ -557,22 +618,25 @@ export function PulseTab() {
                       setSwapTarget({
                         mint: w.mint,
                         symbol: w.symbol,
-                        side: w.mint === SOL_MINT ? 'buy' : 'buy',
+                        side: 'buy',
                       })
                     }
-                    className="bg-[#121722] border border-[#1E2638] rounded-2xl p-3.5 flex-row items-center justify-between"
+                    className="bg-[#111827] border border-[#1F2937] rounded-2xl p-3.5 flex-row items-center justify-between"
                   >
-                    <View>
-                      <Text className="text-[#F8FAFC] font-bold text-sm">{w.symbol}</Text>
-                      <Text className="text-[#8A96AD] text-xs">{w.name}</Text>
+                    <View className="flex-row items-center gap-3">
+                      <TokenLogo uri={w.logoUrl} symbol={w.symbol} size={32} />
+                      <View>
+                        <Text className="text-[#F9FAFB] font-bold text-sm">{w.symbol}</Text>
+                        <Text className="text-[#9CA3AF] text-xs">{w.name}</Text>
+                      </View>
                     </View>
                     <View className="items-end">
-                      <Text className="text-[#F8FAFC] font-bold text-sm" style={TABULAR}>
-                        ${w.priceUsd.toFixed(4)}
+                      <Text className="text-[#F9FAFB] font-bold text-sm" style={TABULAR}>
+                        ${w.priceUsd.toFixed(w.priceUsd < 0.01 ? 5 : 4)}
                       </Text>
                       <Text
                         className={`text-xs font-semibold ${
-                          pos ? 'text-[#14F195]' : 'text-[#FB7185]'
+                          pos ? 'text-[#00E5A0]' : 'text-[#FB7185]'
                         }`}
                         style={TABULAR}
                       >
@@ -587,8 +651,8 @@ export function PulseTab() {
           </View>
         ) : null}
 
-        <Text className="text-center text-[#64748B] text-xs mt-2">
-          Data by Coingecko API
+        <Text className="text-center text-[#6B7280] text-xs mt-1">
+          Data by CoinGecko API
         </Text>
       </ScrollView>
 

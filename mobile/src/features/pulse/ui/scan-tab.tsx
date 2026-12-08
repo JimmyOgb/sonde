@@ -19,6 +19,7 @@ import {
   sanitizeSolanaError,
 } from '../data-access/api-client'
 import { SwapOrderModal } from './swap-order-modal'
+import { TokenLogo } from './token-logo'
 
 const TABULAR = { fontVariant: ['tabular-nums'] as ('tabular-nums')[] }
 
@@ -100,18 +101,18 @@ export function ScanTab() {
           }
 
   return (
-    <View className="flex-1 bg-[#090C12]">
+    <View className="flex-1 bg-[#0B0F17]">
       <ScrollView
         className="flex-1 px-4 pt-12"
         contentContainerStyle={{ paddingBottom: 32 }}
       >
-        <Text className="text-2xl font-bold text-[#F8FAFC]">Contract Security X-Ray</Text>
-        <Text className="text-xs text-[#8A96AD] mb-4">
+        <Text className="text-2xl font-extrabold text-[#F9FAFB]">Token Security X-Ray</Text>
+        <Text className="text-xs text-[#9CA3AF] mb-4">
           Scan any Solana token QR or paste a mint before you swap
         </Text>
 
-        {/* Sleek Dark Scanner Card with Cyan Corner Brackets */}
-        <View className="bg-[#121722] border border-[#1E2638] rounded-3xl overflow-hidden mb-4">
+        {/* Sleek Dark Scanner Card with Emerald Corner Brackets */}
+        <View className="bg-[#111827] border border-[#1F2937] rounded-2xl overflow-hidden mb-4">
           {scannerOpen ? (
             <View className="h-64 relative">
               <CameraView
@@ -123,12 +124,12 @@ export function ScanTab() {
                   }
                 }}
               />
-              {/* Cyan Corner Brackets */}
+              {/* Emerald Corner Brackets */}
               <View className="absolute inset-8 pointer-events-none">
-                <View className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-[#00F0FF] rounded-tl-xl" />
-                <View className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-[#00F0FF] rounded-tr-xl" />
-                <View className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-[#00F0FF] rounded-bl-xl" />
-                <View className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-[#00F0FF] rounded-br-xl" />
+                <View className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-[#00E5A0] rounded-tl-xl" />
+                <View className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-[#00E5A0] rounded-tr-xl" />
+                <View className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-[#00E5A0] rounded-bl-xl" />
+                <View className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-[#00E5A0] rounded-br-xl" />
               </View>
             </View>
           ) : (
@@ -137,35 +138,35 @@ export function ScanTab() {
               className="h-44 items-center justify-center relative px-6"
             >
               <View className="w-24 h-24 items-center justify-center relative mb-2">
-                <View className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-[#00F0FF] rounded-tl-lg" />
-                <View className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-[#00F0FF] rounded-tr-lg" />
-                <View className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-[#00F0FF] rounded-bl-lg" />
-                <View className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#00F0FF] rounded-br-lg" />
-                <Ionicons name="qr-code-outline" size={40} color="#00F0FF" />
+                <View className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-[#00E5A0] rounded-tl-lg" />
+                <View className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-[#00E5A0] rounded-tr-lg" />
+                <View className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-[#00E5A0] rounded-bl-lg" />
+                <View className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#00E5A0] rounded-br-lg" />
+                <Ionicons name="qr-code-outline" size={40} color="#00E5A0" />
               </View>
-              <Text className="text-[#F8FAFC] font-bold text-sm">Tap to Open QR Camera</Text>
-              <Text className="text-[#8A96AD] text-xs mt-0.5">
+              <Text className="text-[#F9FAFB] font-bold text-sm">Tap to Open QR Camera</Text>
+              <Text className="text-[#9CA3AF] text-xs mt-0.5">
                 Instant haptic token intelligence
               </Text>
             </Pressable>
           )}
 
           {/* Bottom Action Bar inside Scanner Card */}
-          <View className="flex-row gap-2 p-3 border-t border-[#1E2638] bg-[#0C1018]">
+          <View className="flex-row gap-2 p-3 border-t border-[#1F2937] bg-[#0B0F17]">
             <Pressable
               onPress={() => void handlePasteMint()}
-              className="flex-1 bg-[#121722] border border-[#1E2638] rounded-full py-2.5 items-center flex-row justify-center gap-1.5"
+              className="flex-1 bg-[#111827] border border-[#1F2937] rounded-full py-2.5 items-center flex-row justify-center gap-1.5"
             >
-              <Ionicons name="clipboard-outline" size={14} color="#F8FAFC" />
-              <Text className="text-[#F8FAFC] font-semibold text-xs">Paste Mint</Text>
+              <Ionicons name="clipboard-outline" size={14} color="#F9FAFB" />
+              <Text className="text-[#F9FAFB] font-semibold text-xs">Paste Mint</Text>
             </Pressable>
 
             <Pressable
               onPress={() => void handleLoadSampleQr()}
-              className="flex-1 bg-[#00F0FF]/15 border border-[#00F0FF]/40 rounded-full py-2.5 items-center flex-row justify-center gap-1.5"
+              className="flex-1 bg-[#064E3B]/55 border border-[#10B981]/50 rounded-full py-2.5 items-center flex-row justify-center gap-1.5"
             >
-              <Ionicons name="sparkles-outline" size={14} color="#00F0FF" />
-              <Text className="text-[#00F0FF] font-bold text-xs">Load Sample Token (JUP)</Text>
+              <Ionicons name="sparkles-outline" size={14} color="#00E5A0" />
+              <Text className="text-[#00E5A0] font-bold text-xs">Load Sample Token (JUP)</Text>
             </Pressable>
           </View>
         </View>
@@ -176,8 +177,8 @@ export function ScanTab() {
             value={mintInput}
             onChangeText={setMintInput}
             placeholder="Or enter Solana token mint..."
-            placeholderTextColor="#64748B"
-            className="flex-1 bg-[#121722] border border-[#1E2638] text-[#F8FAFC] rounded-full px-4 py-2.5 text-xs"
+            placeholderTextColor="#6B7280"
+            className="flex-1 bg-[#111827] border border-[#1F2937] text-[#F9FAFB] rounded-full px-4 py-2.5 text-xs"
             autoCapitalize="none"
             autoCorrect={false}
           />
@@ -185,48 +186,55 @@ export function ScanTab() {
             onPress={() => {
               if (mintInput.trim()) void triggerScan(mintInput)
             }}
-            className="bg-[#1E2638] px-5 rounded-full justify-center"
+            className="bg-[#1F2937] px-5 rounded-full justify-center"
           >
-            <Text className="text-[#F8FAFC] font-bold text-xs">Inspect</Text>
+            <Text className="text-[#F9FAFB] font-bold text-xs">Inspect</Text>
           </Pressable>
         </View>
 
         {xrayQuery.isLoading ? (
           <View className="py-10 items-center">
-            <ActivityIndicator color="#00F0FF" size="large" />
-            <Text className="text-[#8A96AD] text-xs mt-3">
+            <ActivityIndicator color="#00E5A0" size="large" />
+            <Text className="text-[#9CA3AF] text-xs mt-3">
               Running on-chain &amp; CoinGecko security scan...
             </Text>
           </View>
         ) : xrayQuery.error ? (
-          <View className="bg-[#121722] border border-[#FF4D6A]/40 rounded-2xl p-4">
+          <View className="bg-[#111827] border border-[#FF4D6A]/40 rounded-2xl p-4">
             <Text className="text-[#FF4D6A] font-semibold text-xs">
               {sanitizeSolanaError(xrayQuery.error)}
             </Text>
           </View>
         ) : data ? (
           <>
-            {/* Bitget Security Score Result Sheet */}
-            <View className="bg-[#121722] border border-[#1E2638] rounded-3xl p-5 mb-4">
+            <View className="bg-[#111827] border border-[#1F2937] rounded-2xl p-5 mb-4">
               <View className="flex-row items-center justify-between mb-3">
-                <View className="flex-1 pr-3">
-                  <Text className="text-[#F8FAFC] font-bold text-xl">
-                    {data.symbol} <Text className="text-[#8A96AD] text-sm font-normal">({data.name})</Text>
-                  </Text>
-                  <Text className="text-[#8A96AD] text-xs mt-0.5" style={TABULAR}>
-                    ${data.priceUsd.toFixed(data.priceUsd < 0.01 ? 6 : 4)} •{' '}
-                    <Text
-                      style={{
-                        color: data.priceChange24hPct >= 0 ? '#00E599' : '#FF4D6A',
-                      }}
-                    >
-                      {data.priceChange24hPct >= 0 ? '+' : ''}
-                      {data.priceChange24hPct.toFixed(2)}% (24h)
+                <View className="flex-row items-center gap-3 flex-1 pr-3">
+                  <TokenLogo
+                    uri={data.logoUrl ?? data.imageUrl}
+                    symbol={data.symbol}
+                    size={38}
+                  />
+                  <View className="flex-1">
+                    <Text className="text-[#F9FAFB] font-bold text-lg">
+                      {data.symbol}{' '}
+                      <Text className="text-[#9CA3AF] text-xs font-normal">({data.name})</Text>
                     </Text>
-                  </Text>
+                    <Text className="text-[#9CA3AF] text-xs mt-0.5" style={TABULAR}>
+                      ${data.priceUsd.toFixed(data.priceUsd < 0.01 ? 6 : 4)} •{' '}
+                      <Text
+                        style={{
+                          color: data.priceChange24hPct >= 0 ? '#00E5A0' : '#FF4D6A',
+                        }}
+                      >
+                        {data.priceChange24hPct >= 0 ? '+' : ''}
+                        {data.priceChange24hPct.toFixed(2)}% (24h)
+                      </Text>
+                    </Text>
+                  </View>
                 </View>
 
-                <View className={`${verdictMeta.bg} ${verdictMeta.border} border px-3.5 py-1.5 rounded-full`}>
+                <View className={`${verdictMeta.bg} ${verdictMeta.border} border px-3 py-1.5 rounded-full`}>
                   <Text className="font-bold text-xs" style={{ color: verdictMeta.color }}>
                     {verdictMeta.label}
                   </Text>
@@ -324,16 +332,16 @@ export function ScanTab() {
 
               <Pressable
                 onPress={() => setSwapOpen(true)}
-                className="bg-[#00F0FF] rounded-full py-3.5 items-center mt-4"
+                className="bg-[#00E5A0] rounded-full py-3.5 items-center mt-4"
               >
-                <Text className="text-[#090C12] font-bold text-sm">
+                <Text className="text-[#0B0F17] font-bold text-sm">
                   1-Tap Buy via MWA
                 </Text>
               </Pressable>
             </View>
 
-            <Text className="text-center text-[#8A96AD] text-[11px]">
-              Data by Coingecko API
+            <Text className="text-center text-[#6B7280] text-[11px]">
+              Data by CoinGecko API
             </Text>
           </>
         ) : null}
