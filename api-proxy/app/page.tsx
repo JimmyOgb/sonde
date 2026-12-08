@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-const RELEASES_URL = 'https://github.com/JimmyOgb/seeker-pulse/releases';
+const RELEASES_URL = 'https://github.com/JimmyOgb/sonde/releases';
 
 const PILLARS = [
   {

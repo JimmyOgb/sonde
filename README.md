@@ -6,7 +6,7 @@
 - **Live Zero-Key Proxy:** https://seeker-pulse-api-proxy.vercel.app
 - **Privacy Policy:** https://seeker-pulse-api-proxy.vercel.app/privacy
 - **Terms of Service:** https://seeker-pulse-api-proxy.vercel.app/terms
-- **Android APK Releases:** https://github.com/JimmyOgb/seeker-pulse/releases
+- **Android APK Releases:** https://github.com/JimmyOgb/sonde/releases
 - **Attribution:** Data by Coingecko API
 
 ---
