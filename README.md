@@ -106,6 +106,13 @@ Sonde is engineered specifically around **Solana Mobile Seeker** hardware and An
 
 ---
 
+## What's Next & Sustainability
+
+- **Post-Hackathon Roadmap:** Expand `SondeWidget` with customizable multi-wallet views, ship Solana dApp Store submission for Seeker, and add stricter Redis caching + adaptive polling intervals to keep background CoinGecko API costs lean at scale.
+- **Sustainable Business Model (Zero-Incentive Fit):** Rather than paywalling a basic portfolio tracker, Sonde monetizes at the moment of urgency—wiring a small Jupiter integrator fee into the killed-state push → 1-tap MWA swap flow, paired with expanded alert slots unlocked via on-chain SGT and `$SKR` tiers.
+
+---
+
 ## Repository Structure & Local Development
 
 ```text
