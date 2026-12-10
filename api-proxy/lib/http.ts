@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-export const ATTRIBUTION = 'Data by Coingecko API';
+export const ATTRIBUTION = 'Data by CoinGecko API';
 
 export const EDGE_CACHE_HEADERS: Record<string, string> = {
   'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
